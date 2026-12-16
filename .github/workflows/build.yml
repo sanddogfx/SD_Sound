@@ -40,6 +40,27 @@ jobs:
           path: app/build/screenshots/
           if-no-files-found: warn
 
+      - name: Publish screenshots to the screenshots branch
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          [ -d app/build/screenshots ] || exit 0
+          NAME="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          NAME="${NAME//\//-}"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin screenshots; then
+            git worktree add /tmp/shots FETCH_HEAD
+            cd /tmp/shots && git checkout -B screenshots
+          else
+            git worktree add --detach /tmp/shots
+            cd /tmp/shots && git checkout --orphan screenshots && git rm -rf -q .
+          fi
+          rm -rf "$NAME" && mkdir -p "$NAME"
+          cp "$GITHUB_WORKSPACE"/app/build/screenshots/*.png "$NAME"/
+          git add -A "$NAME"
+          git commit -q -m "Screenshots for $NAME (build $BUILD_NUMBER)" || exit 0
+          git push origin screenshots
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
