@@ -1,0 +1,116 @@
+package com.sanddogfx.sdsound
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.sanddogfx.sdsound.core.Bookmark
+import com.sanddogfx.sdsound.core.LastSession
+import com.sanddogfx.sdsound.core.LibraryFolder
+import com.sanddogfx.sdsound.core.QueueItem
+import com.sanddogfx.sdsound.core.Settings
+import com.sanddogfx.sdsound.core.ThemeMode
+import com.sanddogfx.sdsound.library.DocEntry
+import com.sanddogfx.sdsound.ui.AppScaffold
+import com.sanddogfx.sdsound.ui.BookmarksScreen
+import com.sanddogfx.sdsound.ui.LibraryScreen
+import com.sanddogfx.sdsound.ui.PlayerScreen
+import com.sanddogfx.sdsound.ui.SdTheme
+import com.sanddogfx.sdsound.ui.SettingsScreen
+import com.sanddogfx.sdsound.ui.Tab
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Renders the main screens on the JVM (Robolectric + Roborazzi), no emulator needed.
+ * CI uploads the PNGs so they can be reviewed without installing the app.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val now = 1_700_000_000_000L
+
+    private val player = PlayerUiState(
+        mediaId = "content://book/03",
+        title = "Мастер и Маргарита — Глава 3",
+        isPlaying = true,
+        positionMs = 754_000,
+        durationMs = 2_431_000,
+        speed = 1.25f,
+        index = 2,
+        count = 32,
+        sleepEndsAt = now + 1_380_000,
+    )
+
+    private val bookmarks = listOf(
+        Bookmark("1", "content://book/03", "Мастер и Маргарита — Глава 3", 125_000, "Седьмое доказательство", "Воланд и Берлиоз на Патриарших", 3),
+        Bookmark("2", "content://book/03", "Мастер и Маргарита — Глава 3", 754_000, "Аннушка уже разлила масло", "", 2),
+        Bookmark("3", "content://pod/1", "Подкаст: Кофе и код #41", 1_830_000, "Про Kotlin Multiplatform", "Пересмотреть ссылки в описании", 1),
+    )
+
+    private val library = LibraryUiState(
+        folders = listOf(
+            LibraryFolder("t1", "Аудиокниги"),
+            LibraryFolder("t2", "Подкасты"),
+            LibraryFolder("t3", "Музыка"),
+        ),
+        lastSession = LastSession(listOf(QueueItem("content://book/03", "Мастер и Маргарита — Глава 3")), 0),
+    )
+
+    private val folder = LibraryUiState(
+        path = listOf(PathEntry("t1", "root", "Аудиокниги"), PathEntry("t1", "mm", "Мастер и Маргарита")),
+        entries = listOf(DocEntry("Иллюстрации", "f", "f", true)) + (1..9).map {
+            DocEntry("%02d - Глава %d.mp3".format(it, it), "content://book/%02d".format(it), "d$it", false)
+        },
+    )
+
+    private fun shot(name: String, dark: Boolean, content: @Composable () -> Unit) {
+        compose.setContent { SdTheme(dark) { content() } }
+        compose.onRoot().captureRoboImage("build/screenshots/${name}_${if (dark) "dark" else "light"}.png")
+    }
+
+
+    @Test fun player_dark() = shot("1_player", true) { playerScreen() }
+    @Test fun player_light() = shot("1_player", false) { playerScreen() }
+    @Test fun library_dark() = shot("2_library", true) { libraryScreen(library) }
+    @Test fun library_light() = shot("2_library", false) { libraryScreen(library) }
+    @Test fun folder_dark() = shot("3_folder", true) { libraryScreen(folder) }
+    @Test fun folder_light() = shot("3_folder", false) { libraryScreen(folder) }
+    @Test fun bookmarks_dark() = shot("4_bookmarks", true) { bookmarksScreen() }
+    @Test fun bookmarks_light() = shot("4_bookmarks", false) { bookmarksScreen() }
+    @Test fun settings_dark() = shot("5_settings", true) { settingsScreen() }
+    @Test fun settings_light() = shot("5_settings", false) { settingsScreen() }
+    @Test fun empty_library_dark() = shot("6_empty", true) { libraryScreen(LibraryUiState()) }
+
+    @Config(qualifiers = "pl-w411dp-h891dp-xxhdpi")
+    @Test fun player_pl() = shot("7_player_pl", false) { playerScreen() }
+
+    @Config(qualifiers = "be-w411dp-h891dp-xxhdpi")
+    @Test fun player_be() = shot("7_player_be", true) { playerScreen() }
+
+    @Config(qualifiers = "en-w411dp-h891dp-xxhdpi")
+    @Test fun player_en() = shot("7_player_en", false) { playerScreen() }
+
+    @Composable private fun playerScreen() = AppScaffold(Tab.PLAYER, player) {
+        PlayerScreen(player, bookmarks.filter { it.mediaUri == player.mediaId }, now)
+    }
+
+    @Composable private fun libraryScreen(state: LibraryUiState) = AppScaffold(Tab.LIBRARY, player) {
+        LibraryScreen(state, currentMediaId = if (state.path.isEmpty()) null else "content://book/03")
+    }
+
+    @Composable private fun bookmarksScreen() = AppScaffold(Tab.BOOKMARKS, player) {
+        BookmarksScreen(bookmarks)
+    }
+
+    @Composable private fun settingsScreen() = AppScaffold(Tab.SETTINGS, player) {
+        SettingsScreen(Settings(theme = ThemeMode.SYSTEM), UpdateState.UpToDate, "0.1.1")
+    }
+}

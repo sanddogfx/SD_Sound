@@ -1,0 +1,369 @@
+package com.sanddogfx.sdsound
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.sanddogfx.sdsound.core.AppLanguage
+import com.sanddogfx.sdsound.core.AudioFiles
+import com.sanddogfx.sdsound.core.Bookmark
+import com.sanddogfx.sdsound.core.LastSession
+import com.sanddogfx.sdsound.core.LibraryFolder
+import com.sanddogfx.sdsound.core.PlaybackSpeeds
+import com.sanddogfx.sdsound.core.QueueItem
+import com.sanddogfx.sdsound.core.SeekSteps
+import com.sanddogfx.sdsound.core.ThemeMode
+import com.sanddogfx.sdsound.core.UpdateInfo
+import com.sanddogfx.sdsound.core.UpdateLogic
+import com.sanddogfx.sdsound.library.DocEntry
+import com.sanddogfx.sdsound.library.DocumentBrowser
+import com.sanddogfx.sdsound.playback.PlaybackService
+import com.sanddogfx.sdsound.playback.SessionCommands
+import com.sanddogfx.sdsound.update.Updater
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PlayerUiState(
+    val mediaId: String? = null,
+    val title: String = "",
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val speed: Float = 1f,
+    val index: Int = 0,
+    val count: Int = 0,
+    val sleepEndsAt: Long? = null,
+    val sleepEndOfTrack: Boolean = false,
+) {
+    val hasMedia: Boolean get() = mediaId != null
+}
+
+data class PathEntry(val treeUri: String, val documentId: String, val name: String)
+
+data class LibraryUiState(
+    val folders: List<LibraryFolder> = emptyList(),
+    val path: List<PathEntry> = emptyList(),
+    val entries: List<DocEntry> = emptyList(),
+    val loading: Boolean = false,
+    val lastSession: LastSession? = null,
+)
+
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data object UpToDate : UpdateState
+    data class Available(val info: UpdateInfo) : UpdateState
+    data class Downloading(val info: UpdateInfo, val percent: Int) : UpdateState
+    data class NeedsPermission(val info: UpdateInfo) : UpdateState
+    data object Error : UpdateState
+}
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = app.container
+    private val browser = DocumentBrowser(app)
+    private val updater = Updater(app)
+
+    val settings = c.settings.settings
+    val bookmarks = c.bookmarks.bookmarks
+
+    private var controller: MediaController? = null
+    private val controllerFuture: ListenableFuture<MediaController>
+
+    private val _player = MutableStateFlow(PlayerUiState(speed = settings.value.speed))
+    private val ticker = flow {
+        while (true) {
+            emit(Unit)
+            delay(500)
+        }
+    }
+
+    /** Position is refreshed twice a second only while the UI is visible. */
+    val player: StateFlow<PlayerUiState> = combine(_player, ticker) { s, _ ->
+        val ctrl = controller
+        if (ctrl != null && s.hasMedia) s.copy(positionMs = ctrl.currentPosition, durationMs = ctrl.duration.coerceAtLeast(0))
+        else s
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), _player.value)
+
+    private val _library = MutableStateFlow(LibraryUiState(folders = c.library.folders.value, lastSession = c.positions.lastSession()))
+    val library: StateFlow<LibraryUiState> = _library.asStateFlow()
+
+    private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val update: StateFlow<UpdateState> = _update.asStateFlow()
+
+    private val playerListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = refresh()
+    }
+
+    init {
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        controllerFuture = MediaController.Builder(app, token)
+            .setListener(object : MediaController.Listener {
+                override fun onExtrasChanged(controller: MediaController, extras: Bundle) = applySleepExtras(extras)
+            })
+            .buildAsync()
+        controllerFuture.addListener({
+            val ctrl = runCatching { controllerFuture.get() }.getOrNull() ?: return@addListener
+            controller = ctrl
+            ctrl.addListener(playerListener)
+            refresh()
+            applySleepExtras(ctrl.sessionExtras)
+        }, ContextCompat.getMainExecutor(app))
+
+        viewModelScope.launch { c.library.folders.collect { f -> _library.update { it.copy(folders = f) } } }
+
+        if (UpdateLogic.shouldAutoCheck(settings.value, System.currentTimeMillis())) checkForUpdate(auto = true)
+    }
+
+    override fun onCleared() {
+        controller?.removeListener(playerListener)
+        MediaController.releaseFuture(controllerFuture)
+    }
+
+    private fun refresh() {
+        val ctrl = controller ?: return
+        val item = ctrl.currentMediaItem
+        _player.update {
+            it.copy(
+                mediaId = item?.mediaId,
+                title = item?.mediaMetadata?.title?.toString().orEmpty(),
+                isPlaying = ctrl.isPlaying,
+                positionMs = ctrl.currentPosition,
+                durationMs = ctrl.duration.coerceAtLeast(0),
+                speed = ctrl.playbackParameters.speed,
+                index = ctrl.currentMediaItemIndex,
+                count = ctrl.mediaItemCount,
+            )
+        }
+        if (item == null) _library.update { it.copy(lastSession = c.positions.lastSession()) }
+    }
+
+    private fun applySleepExtras(extras: Bundle) {
+        val endsAt = extras.getLong(SessionCommands.EXTRA_SLEEP_ENDS_AT, 0L).takeIf { it > 0 }
+        val eot = extras.getBoolean(SessionCommands.EXTRA_SLEEP_END_OF_TRACK, false)
+        _player.update { it.copy(sleepEndsAt = endsAt, sleepEndOfTrack = eot) }
+    }
+
+    // ---- Playback ----
+
+    private fun mediaItem(q: QueueItem): MediaItem = MediaItem.Builder()
+        .setMediaId(q.uri)
+        .setUri(q.uri)
+        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(q.uri)).build())
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(q.title).build())
+        .build()
+
+    fun playQueue(items: List<QueueItem>, index: Int, positionMs: Long? = null) {
+        val ctrl = controller ?: return
+        if (items.isEmpty()) return
+        val i = index.coerceIn(0, items.lastIndex)
+        val start = positionMs ?: c.positions.get(items[i].uri)
+        ctrl.setMediaItems(items.map(::mediaItem), i, start)
+        ctrl.prepare()
+        ctrl.play()
+        c.positions.saveSession(LastSession(items, i))
+    }
+
+    fun playFromFolder(entries: List<DocEntry>, start: DocEntry) {
+        val files = entries.filter { !it.isFolder }
+        val items = files.map { QueueItem(it.uri, AudioFiles.displayTitle(it.name)) }
+        playQueue(items, files.indexOfFirst { it.uri == start.uri }.coerceAtLeast(0))
+    }
+
+    fun continueLast() {
+        val s = c.positions.lastSession() ?: return
+        playQueue(s.items, s.index)
+    }
+
+    fun openFile(uri: Uri) {
+        val app = getApplication<Application>()
+        runCatching { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val name = browser.queryName(uri) ?: uri.lastPathSegment.orEmpty()
+        playQueue(listOf(QueueItem(uri.toString(), AudioFiles.displayTitle(name))), 0)
+    }
+
+    fun togglePlay() {
+        val ctrl = controller ?: return
+        if (ctrl.isPlaying) ctrl.pause() else {
+            if (ctrl.playbackState == Player.STATE_IDLE) ctrl.prepare()
+            if (ctrl.playbackState == Player.STATE_ENDED) ctrl.seekTo(0)
+            ctrl.play()
+        }
+    }
+
+    fun seekBy(deltaMs: Long) {
+        val ctrl = controller ?: return
+        ctrl.seekTo(SeekSteps.target(ctrl.currentPosition, deltaMs, ctrl.duration.coerceAtLeast(0)))
+        refresh()
+    }
+
+    fun seekTo(ms: Long) {
+        controller?.seekTo(ms.coerceAtLeast(0))
+        refresh()
+    }
+
+    fun next() = controller?.seekToNextMediaItem()
+    fun previous() = controller?.seekToPreviousMediaItem()
+
+    fun setSpeed(speed: Float) {
+        controller?.setPlaybackSpeed(PlaybackSpeeds.clamp(speed))
+    }
+
+    /** See [SessionCommands.ARG_MINUTES]. */
+    fun setSleep(minutes: Int) {
+        controller?.sendCustomCommand(SessionCommands.sleep, SessionCommands.sleepArgs(minutes))
+    }
+
+    // ---- Bookmarks ----
+
+    fun addBookmark(title: String, note: String, positionMs: Long) {
+        val s = _player.value
+        val id = s.mediaId ?: return
+        c.bookmarks.add(id, s.title, positionMs, title, note)
+    }
+
+    fun updateBookmark(id: String, title: String, note: String) = c.bookmarks.update(id, title, note)
+    fun deleteBookmark(id: String) = c.bookmarks.delete(id)
+
+    fun openBookmark(b: Bookmark) {
+        val ctrl = controller ?: return
+        if (ctrl.currentMediaItem?.mediaId == b.mediaUri) {
+            ctrl.seekTo(b.positionMs)
+            ctrl.play()
+            return
+        }
+        val session = c.positions.lastSession()
+        val idx = session?.items?.indexOfFirst { it.uri == b.mediaUri } ?: -1
+        if (session != null && idx >= 0) playQueue(session.items, idx, b.positionMs)
+        else playQueue(listOf(QueueItem(b.mediaUri, b.mediaTitle)), 0, b.positionMs)
+    }
+
+    // ---- Library ----
+
+    fun addFolder(treeUri: Uri) {
+        val app = getApplication<Application>()
+        runCatching { app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val name = runCatching { browser.folderName(treeUri) }.getOrDefault(treeUri.lastPathSegment.orEmpty())
+        c.library.add(LibraryFolder(treeUri.toString(), name))
+        openFolder(LibraryFolder(treeUri.toString(), name))
+    }
+
+    fun removeFolder(folder: LibraryFolder) {
+        val app = getApplication<Application>()
+        runCatching {
+            app.contentResolver.releasePersistableUriPermission(Uri.parse(folder.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        c.library.remove(folder.uri)
+    }
+
+    fun openFolder(folder: LibraryFolder) {
+        val tree = Uri.parse(folder.uri)
+        val rootId = runCatching { browser.rootDocumentId(tree) }.getOrNull() ?: return
+        navigate(listOf(PathEntry(folder.uri, rootId, folder.name)))
+    }
+
+    fun openSubfolder(entry: DocEntry) {
+        val current = _library.value.path.lastOrNull() ?: return
+        navigate(_library.value.path + PathEntry(current.treeUri, entry.documentId, entry.name))
+    }
+
+    /** Returns false when already at the library root. */
+    fun navigateUp(): Boolean {
+        val path = _library.value.path
+        if (path.isEmpty()) return false
+        navigate(path.dropLast(1))
+        return true
+    }
+
+    private fun navigate(path: List<PathEntry>) {
+        _library.update { it.copy(path = path, entries = emptyList(), loading = path.isNotEmpty()) }
+        val target = path.lastOrNull() ?: return
+        viewModelScope.launch {
+            val entries = browser.list(Uri.parse(target.treeUri), target.documentId)
+            if (_library.value.path == path) _library.update { it.copy(entries = entries, loading = false) }
+        }
+    }
+
+    // ---- Settings ----
+
+    fun setTheme(mode: ThemeMode) {
+        c.settings.update { it.copy(theme = mode) }
+        applyNightMode(mode)
+    }
+
+    fun setLanguage(lang: AppLanguage) {
+        c.settings.update { it.copy(language = lang) }
+        val locales = if (lang == AppLanguage.SYSTEM) LocaleListCompat.getEmptyLocaleList()
+        else LocaleListCompat.forLanguageTags(lang.tag)
+        AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    fun setAutoUpdate(enabled: Boolean) = c.settings.update { it.copy(autoUpdateCheck = enabled) }
+
+    // ---- Updates ----
+
+    fun checkForUpdate(auto: Boolean = false) {
+        if (_update.value is UpdateState.Checking || _update.value is UpdateState.Downloading) return
+        _update.value = UpdateState.Checking
+        viewModelScope.launch {
+            val result = runCatching { updater.check(BuildConfig.VERSION_NAME) }
+            c.settings.update { it.copy(lastUpdateCheck = System.currentTimeMillis()) }
+            _update.value = result.fold(
+                onSuccess = { info -> if (info != null) UpdateState.Available(info) else if (auto) UpdateState.Idle else UpdateState.UpToDate },
+                onFailure = { if (auto) UpdateState.Idle else UpdateState.Error },
+            )
+        }
+    }
+
+    fun downloadUpdate(info: UpdateInfo) {
+        if (!updater.canInstall()) {
+            _update.value = UpdateState.NeedsPermission(info)
+            updater.openInstallPermissionSettings()
+            return
+        }
+        _update.value = UpdateState.Downloading(info, 0)
+        viewModelScope.launch {
+            runCatching { updater.download(info) { p -> _update.value = UpdateState.Downloading(info, p) } }
+                .onSuccess { file ->
+                    _update.value = UpdateState.Available(info)
+                    updater.install(file)
+                }
+                .onFailure { _update.value = UpdateState.Error }
+        }
+    }
+
+    fun dismissUpdate() {
+        _update.value = UpdateState.Idle
+    }
+
+    companion object {
+        fun applyNightMode(mode: ThemeMode) {
+            AppCompatDelegate.setDefaultNightMode(
+                when (mode) {
+                    ThemeMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                    ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+                    ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
+                },
+            )
+        }
+    }
+}
