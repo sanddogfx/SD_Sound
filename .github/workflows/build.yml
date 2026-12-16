@@ -70,22 +70,21 @@ jobs:
             core/build/reports/tests/
             app/build/reports/tests/
 
-      - name: Decode signing key
+      - name: Check signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "SD_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "SD_KEYSTORE_FILE=$GITHUB_WORKSPACE/signing/release.p12" >> "$GITHUB_ENV"
           else
-            echo "::warning::No signing key secret, release APK is signed with a debug key"
+            echo "::warning::KEYSTORE_PASSWORD secret is missing, release APK is signed with a debug key and not published"
           fi
 
       - name: Build release APK
         env:
           SD_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          SD_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SD_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SD_KEY_ALIAS: sdsound
+          SD_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease -PbuildNumber=$BUILD_NUMBER --stacktrace
           mkdir -p dist
