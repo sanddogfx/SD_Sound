@@ -39,6 +39,15 @@ data class LastSession(
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** A saved backlight setting. brightness -1 means "as in the system". */
+@Serializable
+data class InkPreset(
+    val night: Boolean,
+    val hue: Int,
+    val saturation: Int,
+    val brightness: Int = -1,
+)
+
 /** Languages offered in the app. Ukrainian is intentionally not included. */
 enum class AppLanguage(val tag: String) {
     SYSTEM(""),

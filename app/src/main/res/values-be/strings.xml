@@ -62,4 +62,21 @@
     <string name="version">Версія %s</string>
     <string name="queue_position">%1$d з %2$d</string>
     <string name="close">Закрыць</string>
+    <string name="mode_day">Дзень</string>
+    <string name="mode_night">Ноч</string>
+    <string name="backlight">Падсвятленне</string>
+    <string name="backlight_setup">Наладзіць падсвятленне</string>
+    <string name="hue">Адценне</string>
+    <string name="saturation">Насычанасць</string>
+    <string name="brightness">Яркасць</string>
+    <string name="brightness_system">Сістэмная</string>
+    <string name="my_presets">Мае прэсэты</string>
+    <string name="preset_name">Прэсэт %d</string>
+    <string name="presets_hint">«Захаваць» запамінае бягучы рэжым, адценне, насычанасць і яркасць. Націсніце на прэсэт, каб ужыць, доўгі націск выдаляе.</string>
+    <string name="done">Гатова</string>
+    <string name="bookmarks_count">Закладкі · %d</string>
+    <string name="show_list">Адкрыць</string>
+    <string name="hide_list">Згарнуць</string>
+    <string name="sleep_short">Сон</string>
+    <string name="bookmark_short">Закладка</string>
 </resources>

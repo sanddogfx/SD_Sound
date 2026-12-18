@@ -62,4 +62,21 @@
     <string name="version">Версия %s</string>
     <string name="queue_position">%1$d из %2$d</string>
     <string name="close">Закрыть</string>
+    <string name="mode_day">День</string>
+    <string name="mode_night">Ночь</string>
+    <string name="backlight">Подсветка</string>
+    <string name="backlight_setup">Настроить подсветку</string>
+    <string name="hue">Оттенок</string>
+    <string name="saturation">Насыщенность</string>
+    <string name="brightness">Яркость</string>
+    <string name="brightness_system">Системная</string>
+    <string name="my_presets">Мои пресеты</string>
+    <string name="preset_name">Пресет %d</string>
+    <string name="presets_hint">«Сохранить» запоминает текущий режим, оттенок, насыщенность и яркость. Нажмите на пресет, чтобы применить, долгое нажатие удаляет.</string>
+    <string name="done">Готово</string>
+    <string name="bookmarks_count">Закладки · %d</string>
+    <string name="show_list">Открыть</string>
+    <string name="hide_list">Свернуть</string>
+    <string name="sleep_short">Сон</string>
+    <string name="bookmark_short">Закладка</string>
 </resources>

@@ -97,4 +97,27 @@ class CoreTest {
         assertEquals(0, SeekSteps.target(5000, -10_000, 60_000))
         assertEquals(60_000, SeekSteps.target(50_000, 30_000, 60_000))
     }
+
+    @Test fun inkColors() {
+        assertEquals(0xFFFF0000.toInt(), InkColors.hsl(0f, 1f, 0.5f))
+        assertEquals(0xFF00FF00.toInt(), InkColors.hsl(120f, 1f, 0.5f))
+        // No tint: neutral paper by day, fixed dark ink.
+        assertEquals(0xFFF2F2F2.toInt(), InkColors.paper(night = false, hue = 40, saturation = 0))
+        assertEquals(InkColors.DAY_INK, InkColors.ink(night = false, hue = 200, saturation = 80))
+        assertEquals(InkColors.NIGHT_PAPER, InkColors.paper(night = true, hue = 200, saturation = 80))
+        // Tinted paper is warmer: more red than blue.
+        val warm = InkColors.paper(night = false, hue = 40, saturation = 60)
+        assertTrue(((warm shr 16) and 0xFF) > (warm and 0xFF))
+    }
+
+    @Test fun inkSettingsPersist() {
+        val kv = InMemoryKeyValueStore()
+        val store = SettingsStore(kv)
+        store.update { it.copy(hue = 95, saturation = 40, brightness = 30, inkPresets = listOf(InkPreset(true, 95, 40, 30))) }
+        val again = SettingsStore(kv).settings.value
+        assertEquals(95, again.hue)
+        assertEquals(40, again.saturation)
+        assertEquals(30, again.brightness)
+        assertEquals(listOf(InkPreset(true, 95, 40, 30)), again.inkPresets)
+    }
 }

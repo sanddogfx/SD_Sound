@@ -1,59 +1,59 @@
 package com.sanddogfx.sdsound.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Forward30
-import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.Replay30
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sanddogfx.sdsound.PlayerUiState
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.Bookmark
@@ -66,6 +66,7 @@ fun PlayerScreen(
     state: PlayerUiState,
     bookmarks: List<Bookmark>,
     now: Long,
+    cover: ImageBitmap? = null,
     onTogglePlay: () -> Unit = {},
     onSeekBy: (Long) -> Unit = {},
     onSeekTo: (Long) -> Unit = {},
@@ -76,231 +77,251 @@ fun PlayerScreen(
     onAddBookmark: () -> Unit = {},
     onOpenBookmark: (Bookmark) -> Unit = {},
     onEditBookmark: (Bookmark) -> Unit = {},
+    initiallyShowBookmarks: Boolean = false,
 ) {
     if (!state.hasMedia) {
-        EmptyState(
-            Icons.Filled.Headphones,
-            stringResource(R.string.player_nothing),
-            stringResource(R.string.player_nothing_hint),
-            Modifier.statusBarsPadding(),
-        )
+        EmptyState(Icons.Outlined.Headphones, stringResource(R.string.player_nothing), stringResource(R.string.player_nothing_hint))
         return
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-    ) {
-        item { PlayerHeader(state) }
-        item { ProgressBlock(state, onSeekTo) }
-        item { MainControls(state, onTogglePlay, onSeekBy) }
-        item { SecondaryControls(state, now, onPrevious, onNext, onSpeedClick, onSleepClick, onAddBookmark) }
-        item {
-            HorizontalDivider(Modifier.padding(top = 20.dp))
-            Text(
-                stringResource(R.string.bookmarks_in_file),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp),
-            )
-        }
-        if (bookmarks.isEmpty()) {
-            item {
+    val p = palette
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var showList by rememberSaveable { mutableStateOf(initiallyShowBookmarks) }
+    val duration = state.durationMs.coerceAtLeast(1)
+    val shownPos = dragFraction?.let { (it * duration).toLong() } ?: state.positionMs
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        // Cover, titles and the big clock; the bookmark list opens over them.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val coverSize = (maxHeight - 150.dp).coerceIn(0.dp, 220.dp)
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (coverSize >= 72.dp) {
+                    InkCover(cover, state.title, coverSize)
+                    Spacer(Modifier.height(14.dp))
+                }
+                if (state.count > 1) {
+                    Text(
+                        stringResource(R.string.queue_position, state.index + 1, state.count),
+                        fontSize = 13.sp,
+                        color = p.ink,
+                    )
+                }
                 Text(
-                    stringResource(R.string.bookmarks_empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    state.title,
+                    fontSize = 21.sp,
+                    lineHeight = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.ink,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
+                    Text(TimeFormat.format(shownPos), fontSize = 46.sp, lineHeight = 52.sp, color = p.ink, style = tabular)
+                    Text(
+                        " / " + TimeFormat.format(state.durationMs),
+                        fontSize = 16.sp,
+                        color = p.ink,
+                        style = tabular,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+            }
+            if (showList && bookmarks.isNotEmpty()) {
+                BookmarkOverlay(
+                    bookmarks,
+                    onOpen = { onOpenBookmark(it); showList = false },
+                    onEdit = onEditBookmark,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
                 )
             }
         }
-        items(bookmarks, key = { it.id }) { b ->
-            BookmarkRow(b, showFile = false, onClick = { onOpenBookmark(b) }, onEdit = { onEditBookmark(b) })
-        }
-    }
-}
 
-@Composable
-private fun PlayerHeader(state: PlayerUiState) {
-    Column(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.size(150.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Headphones, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            state.title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (state.count > 1) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.queue_position, state.index + 1, state.count),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
+        BookmarksToggle(bookmarks.size, showList) { showList = !showList }
+        Spacer(Modifier.height(18.dp))
 
-@Composable
-private fun ProgressBlock(state: PlayerUiState, onSeekTo: (Long) -> Unit) {
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val duration = state.durationMs.coerceAtLeast(1)
-    val fraction = dragging ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Slider(
-            value = fraction,
-            onValueChange = { dragging = it },
+        InkSlider(
+            value = dragFraction ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f),
+            onValueChange = { dragFraction = it },
             onValueChangeFinished = {
-                dragging?.let { onSeekTo((it * duration).toLong()) }
-                dragging = null
+                dragFraction?.let { onSeekTo((it * duration).toLong()) }
+                dragFraction = null
             },
+            markers = bookmarks.map { it.positionMs.toFloat() / duration },
+            bubble = { Text(TimeFormat.format(shownPos), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.ink, style = tabular) },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            val shownPos = dragging?.let { (it * duration).toLong() } ?: state.positionMs
-            Text(TimeFormat.format(shownPos), style = MaterialTheme.typography.labelMedium)
-            Text(
-                "-" + TimeFormat.format((state.durationMs - shownPos).coerceAtLeast(0)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(Modifier.fillMaxWidth()) {
+            Text(TimeFormat.format(0), fontSize = 14.sp, color = p.ink, style = tabular, modifier = Modifier.weight(1f))
+            Text("−" + TimeFormat.format((state.durationMs - shownPos).coerceAtLeast(0)), fontSize = 14.sp, color = p.ink, style = tabular)
         }
-    }
-}
 
-@Composable
-private fun MainControls(state: PlayerUiState, onTogglePlay: () -> Unit, onSeekBy: (Long) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { onSeekBy(-SeekSteps.LONG_MS) }, Modifier.size(56.dp)) {
-            Icon(Icons.Filled.Replay30, stringResource(R.string.rewind_30), Modifier.size(32.dp))
-        }
-        IconButton(onClick = { onSeekBy(-SeekSteps.SHORT_MS) }, Modifier.size(56.dp)) {
-            Icon(Icons.Filled.Replay10, stringResource(R.string.rewind_10), Modifier.size(32.dp))
-        }
-        FilledIconButton(
-            onClick = onTogglePlay,
-            modifier = Modifier.size(80.dp),
-            shape = CircleShape,
-            colors = IconButtonDefaults.filledIconButtonColors(),
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                Modifier.size(44.dp),
-            )
+            SeekButton("−30", stringResource(R.string.rewind_30)) { onSeekBy(-SeekSteps.LONG_MS) }
+            SeekButton("−10", stringResource(R.string.rewind_10)) { onSeekBy(-SeekSteps.SHORT_MS) }
+            Box(
+                Modifier.size(76.dp).clip(CircleShape).border(2.5.dp, p.ink, CircleShape)
+                    .clickable(role = Role.Button, onClick = onTogglePlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    stringResource(if (state.isPlaying) R.string.pause else R.string.play),
+                    tint = p.ink,
+                    modifier = Modifier.size(38.dp),
+                )
+            }
+            SeekButton("+10", stringResource(R.string.forward_10)) { onSeekBy(SeekSteps.SHORT_MS) }
+            SeekButton("+30", stringResource(R.string.forward_30)) { onSeekBy(SeekSteps.LONG_MS) }
         }
-        IconButton(onClick = { onSeekBy(SeekSteps.SHORT_MS) }, Modifier.size(56.dp)) {
-            Icon(Icons.Filled.Forward10, stringResource(R.string.forward_10), Modifier.size(32.dp))
-        }
-        IconButton(onClick = { onSeekBy(SeekSteps.LONG_MS) }, Modifier.size(56.dp)) {
-            Icon(Icons.Filled.Forward30, stringResource(R.string.forward_30), Modifier.size(32.dp))
-        }
-    }
-}
 
-@Composable
-private fun SecondaryControls(
-    state: PlayerUiState,
-    now: Long,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onSpeedClick: () -> Unit,
-    onSleepClick: () -> Unit,
-    onAddBookmark: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onPrevious, enabled = state.count > 1) {
-            Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previous))
-        }
-        AssistChip(
-            onClick = onSpeedClick,
-            label = { Text(PlaybackSpeeds.label(state.speed)) },
-            leadingIcon = { Icon(Icons.Filled.Speed, stringResource(R.string.speed), Modifier.size(18.dp)) },
-        )
-        val sleepActive = state.sleepEndsAt != null || state.sleepEndOfTrack
-        val sleepLabel = when {
-            state.sleepEndsAt != null -> TimeFormat.format((state.sleepEndsAt - now).coerceAtLeast(0))
-            state.sleepEndOfTrack -> "⏹"
-            else -> stringResource(R.string.sleep_off)
-        }
-        AssistChip(
-            onClick = onSleepClick,
-            label = { Text(sleepLabel) },
-            leadingIcon = { Icon(Icons.Filled.Bedtime, stringResource(R.string.sleep_timer), Modifier.size(18.dp)) },
-            colors = if (sleepActive) AssistChipDefaults.assistChipColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) else AssistChipDefaults.assistChipColors(),
-        )
-        IconButton(onClick = onAddBookmark) {
-            Icon(Icons.Filled.BookmarkAdd, stringResource(R.string.add_bookmark), tint = MaterialTheme.colorScheme.primary)
-        }
-        IconButton(onClick = onNext, enabled = state.count > 1 && state.index < state.count - 1) {
-            Icon(Icons.Filled.SkipNext, stringResource(R.string.next))
-        }
-    }
-}
-
-@Composable
-fun BookmarkRow(b: Bookmark, showFile: Boolean, onClick: () -> Unit, onEdit: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.primaryContainer,
-        ) {
-            Text(
-                TimeFormat.format(b.positionMs),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(b.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (showFile) {
+        // Speed and sleep timer.
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InkButton(onClick = onSpeedClick, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.speed), fontSize = 15.sp, color = p.ink, maxLines = 1)
+                Text(PlaybackSpeeds.label(state.speed), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.ink, style = tabular)
+            }
+            val sleepLabel = when {
+                state.sleepEndsAt != null -> TimeFormat.format((state.sleepEndsAt - now).coerceAtLeast(0))
+                state.sleepEndOfTrack -> stringResource(R.string.sleep_end_of_track)
+                else -> stringResource(R.string.sleep_short)
+            }
+            val sleepActive = state.sleepEndsAt != null || state.sleepEndOfTrack
+            InkButton(onClick = onSleepClick, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.Bedtime, stringResource(R.string.sleep_timer), tint = p.ink, modifier = Modifier.size(20.dp))
                 Text(
-                    b.mediaTitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    sleepLabel,
+                    fontSize = 15.sp,
+                    fontWeight = if (sleepActive) FontWeight.Bold else FontWeight.Normal,
+                    color = p.ink,
+                    style = tabular,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (b.note.isNotBlank()) {
-                Text(
-                    b.note,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        }
+        // Previous file, add bookmark, next file.
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            InkButton(onClick = onPrevious, modifier = Modifier.width(64.dp).heightIn(min = 52.dp)) {
+                Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previous), tint = p.ink)
+            }
+            InkButton(onClick = onAddBookmark, strong = true, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Icon(Icons.Outlined.BookmarkAdd, null, tint = p.ink, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.bookmark_short), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.ink)
+            }
+            InkButton(
+                onClick = onNext,
+                modifier = Modifier.width(64.dp).heightIn(min = 52.dp),
+            ) {
+                Icon(Icons.Filled.SkipNext, stringResource(R.string.next), tint = p.ink)
             }
         }
-        IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, stringResource(R.string.edit_bookmark)) }
+    }
+}
+
+@Composable
+private fun SeekButton(label: String, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onClick)
+            .clearAndSetSemantics { contentDescription = description; role = Role.Button },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.ink, style = tabular)
+    }
+}
+
+@Composable
+private fun BookmarksToggle(count: Int, open: Boolean, onToggle: () -> Unit) {
+    val p = palette
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.5.dp, p.ink, shape)
+            .then(if (count > 0) Modifier.clickable(onClick = onToggle) else Modifier)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (count == 0) {
+            Text(stringResource(R.string.bookmarks_empty), fontSize = 14.sp, color = p.ink)
+        } else {
+            Text(stringResource(R.string.bookmarks_count, count), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = p.ink, modifier = Modifier.weight(1f))
+            Text(stringResource(if (open) R.string.hide_list else R.string.show_list), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
+        }
+    }
+}
+
+@Composable
+private fun BookmarkOverlay(
+    bookmarks: List<Bookmark>,
+    onOpen: (Bookmark) -> Unit,
+    onEdit: (Bookmark) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = palette
+    val shape = RoundedCornerShape(12.dp)
+    LazyColumn(
+        modifier.fillMaxWidth().heightIn(max = 320.dp).clip(shape).background(p.paper).border(1.5.dp, p.ink, shape),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+    ) {
+        items(bookmarks, key = { it.id }) { b ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onOpen(b) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    TimeFormat.format(b.positionMs),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.ink,
+                    style = tabular,
+                    modifier = Modifier.widthIn(min = 56.dp),
+                )
+                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                    Text(b.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (b.note.isNotBlank()) {
+                        Text(b.note, fontSize = 13.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                IconButton(onClick = { onEdit(b) }) { Icon(Icons.Outlined.Edit, stringResource(R.string.edit_bookmark), tint = p.ink) }
+            }
+            InkDivider()
+        }
+    }
+}
+
+/** One bookmark row in lists (Bookmarks tab). */
+@Composable
+fun BookmarkRow(b: Bookmark, showFile: Boolean, onClick: () -> Unit, onEdit: () -> Unit) {
+    val p = palette
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            TimeFormat.format(b.positionMs),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = p.ink,
+            style = tabular,
+            modifier = Modifier.widthIn(min = 64.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            Text(b.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (showFile) {
+                Text(b.mediaTitle, fontSize = 13.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (b.note.isNotBlank()) {
+                Text(b.note, fontSize = 14.sp, color = p.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, stringResource(R.string.edit_bookmark), tint = p.ink) }
     }
 }
