@@ -72,8 +72,8 @@ fun BacklightDialog(night: Boolean, settings: Settings, actions: BacklightAction
         val view = LocalView.current
         SideEffect {
             window?.setDimAmount(0f)
-            // Keep Android's buttons light over the black strip, like in the main window.
-            window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = false }
+            // Android's buttons drawn in ink colour on a see-through bar, like in the main window.
+            window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = !night }
         }
         Box(
             Modifier
