@@ -24,6 +24,20 @@ object InkColors {
         return hsl(hue.toFloat(), s * 0.70f / 100f, (88f - s * 0.14f) / 100f)
     }
 
+    /** Lowest backlight level the user can choose, so the text never disappears completely. */
+    const val MIN_BRIGHTNESS = 20
+
+    /**
+     * Backlight level done by the app itself (not the system screen brightness):
+     * both colours are darkened by the same factor. [brightness] is 0..100, or -1 for full.
+     */
+    fun dim(argb: Int, brightness: Int): Int {
+        if (brightness < 0 || brightness >= 100) return argb
+        val f = brightness.coerceAtLeast(MIN_BRIGHTNESS) / 100f
+        fun ch(shift: Int) = (((argb shr shift) and 0xFF) * f).roundToInt().coerceIn(0, 255)
+        return (argb and (0xFF shl 24)) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
     /** HSL to opaque ARGB. h in degrees, s and l in 0..1. */
     fun hsl(h: Float, s: Float, l: Float): Int {
         val hh = ((h % 360f) + 360f) % 360f

@@ -3,9 +3,9 @@ package com.sanddogfx.sdsound
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -49,7 +49,8 @@ class MainActivity : AppCompatActivity() {
     private var openPlayerRequest by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Android's own buttons stay light on a black strip in both modes.
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK))
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
@@ -59,14 +60,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            // Brightness of this app's window only; -1 keeps the system brightness.
-            LaunchedEffect(settings.brightness) {
-                val attrs = window.attributes
-                attrs.screenBrightness = if (settings.brightness < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                else settings.brightness / 100f
-                window.attributes = attrs
-            }
-            SdTheme(dark, settings.hue, settings.saturation) {
+            SdTheme(dark, settings.hue, settings.saturation, settings.brightness) {
                 AppContent(
                     vm = vm,
                     dark = dark,

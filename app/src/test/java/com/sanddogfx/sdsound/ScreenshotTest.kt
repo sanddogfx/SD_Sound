@@ -74,8 +74,8 @@ class ScreenshotTest {
         },
     )
 
-    private fun shot(name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, content: @Composable () -> Unit) {
-        compose.setContent { SdTheme(dark, hue, saturation) { content() } }
+    private fun shot(name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1, content: @Composable () -> Unit) {
+        compose.setContent { SdTheme(dark, hue, saturation, brightness) { content() } }
         compose.onRoot().captureRoboImage("build/screenshots/${name}_${if (dark) "dark" else "light"}.png")
     }
 
@@ -110,6 +110,8 @@ class ScreenshotTest {
 
     @Test fun player_warm_light() = shot("8_player_warm", false, tinted.hue, tinted.saturation) { playerScreen() }
     @Test fun player_warm_dark() = shot("8_player_warm", true, tinted.hue, tinted.saturation) { playerScreen() }
+    @Test fun player_dimmed_light() = shot("11_player_dim40", false, tinted.hue, tinted.saturation, 40) { playerScreen() }
+    @Test fun player_dimmed_dark() = shot("11_player_dim40", true, tinted.hue, tinted.saturation, 40) { playerScreen() }
     @Test fun player_bookmarks_open() = shot("9_player_bookmarks", false) { playerScreen(showBookmarks = true) }
     @Test fun backlight_light() = shot("10_backlight", false, tinted.hue, tinted.saturation) {
         BacklightPanel(night = false, settings = tinted, actions = BacklightActions(), onDone = {})

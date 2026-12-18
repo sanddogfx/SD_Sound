@@ -1,5 +1,9 @@
 package com.sanddogfx.sdsound.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,12 +72,14 @@ fun AppScaffold(
         contentColor = p.ink,
         topBar = { HeaderBar(p.night, onBacklight) },
         bottomBar = {
-            Column(Modifier.background(p.paper).navigationBarsPadding()) {
+            Column(Modifier.background(p.paper)) {
                 if (player.hasMedia && tab != Tab.PLAYER) MiniPlayer(player, onOpen = { onTab(Tab.PLAYER) }, onTogglePlay)
                 InkDivider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                     Tab.entries.forEach { t -> NavItem(stringResource(t.label), t == tab, Modifier.weight(1f)) { onTab(t) } }
                 }
+                // Android's own buttons always sit on black, so they stay visible in Day mode too.
+                Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(Color.Black))
             }
         },
     ) { padding ->
