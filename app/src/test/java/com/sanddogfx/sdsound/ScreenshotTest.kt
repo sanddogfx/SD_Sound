@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.sanddogfx.sdsound.core.Bookmark
+import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.LastSession
 import com.sanddogfx.sdsound.core.LibraryFolder
 import com.sanddogfx.sdsound.core.QueueItem
@@ -13,6 +14,8 @@ import com.sanddogfx.sdsound.core.Settings
 import com.sanddogfx.sdsound.core.ThemeMode
 import com.sanddogfx.sdsound.library.DocEntry
 import com.sanddogfx.sdsound.ui.AppScaffold
+import com.sanddogfx.sdsound.ui.BacklightActions
+import com.sanddogfx.sdsound.ui.BacklightPanel
 import com.sanddogfx.sdsound.ui.BookmarksScreen
 import com.sanddogfx.sdsound.ui.LibraryScreen
 import com.sanddogfx.sdsound.ui.PlayerScreen
@@ -71,10 +74,17 @@ class ScreenshotTest {
         },
     )
 
-    private fun shot(name: String, dark: Boolean, content: @Composable () -> Unit) {
-        compose.setContent { SdTheme(dark) { content() } }
+    private fun shot(name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, content: @Composable () -> Unit) {
+        compose.setContent { SdTheme(dark, hue, saturation) { content() } }
         compose.onRoot().captureRoboImage("build/screenshots/${name}_${if (dark) "dark" else "light"}.png")
     }
+
+    private val tinted = Settings(
+        hue = 36,
+        saturation = 55,
+        brightness = 70,
+        inkPresets = listOf(InkPreset(false, 36, 55, 70), InkPreset(true, 30, 80, 20), InkPreset(false, 120, 25, -1)),
+    )
 
 
     @Test fun player_dark() = shot("1_player", true) { playerScreen() }
@@ -98,8 +108,18 @@ class ScreenshotTest {
     @Config(qualifiers = "en-w411dp-h891dp-xxhdpi")
     @Test fun player_en() = shot("7_player_en", false) { playerScreen() }
 
-    @Composable private fun playerScreen() = AppScaffold(Tab.PLAYER, player) {
-        PlayerScreen(player, bookmarks.filter { it.mediaUri == player.mediaId }, now)
+    @Test fun player_warm_light() = shot("8_player_warm", false, tinted.hue, tinted.saturation) { playerScreen() }
+    @Test fun player_warm_dark() = shot("8_player_warm", true, tinted.hue, tinted.saturation) { playerScreen() }
+    @Test fun player_bookmarks_open() = shot("9_player_bookmarks", false) { playerScreen(showBookmarks = true) }
+    @Test fun backlight_light() = shot("10_backlight", false, tinted.hue, tinted.saturation) {
+        BacklightPanel(night = false, settings = tinted, actions = BacklightActions(), onDone = {})
+    }
+    @Test fun backlight_dark() = shot("10_backlight", true, 30, 80) {
+        BacklightPanel(night = true, settings = tinted.copy(hue = 30, saturation = 80, brightness = -1), actions = BacklightActions(), onDone = {})
+    }
+
+    @Composable private fun playerScreen(showBookmarks: Boolean = false) = AppScaffold(Tab.PLAYER, player) {
+        PlayerScreen(player, bookmarks.filter { it.mediaUri == player.mediaId }, now, initiallyShowBookmarks = showBookmarks)
     }
 
     @Composable private fun libraryScreen(state: LibraryUiState) = AppScaffold(Tab.LIBRARY, player) {

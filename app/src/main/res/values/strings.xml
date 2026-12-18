@@ -67,4 +67,21 @@
     <string name="version">Version %s</string>
     <string name="queue_position">%1$d of %2$d</string>
     <string name="close">Close</string>
+    <string name="mode_day">Day</string>
+    <string name="mode_night">Night</string>
+    <string name="backlight">Backlight</string>
+    <string name="backlight_setup">Adjust backlight</string>
+    <string name="hue">Hue</string>
+    <string name="saturation">Saturation</string>
+    <string name="brightness">Brightness</string>
+    <string name="brightness_system">System</string>
+    <string name="my_presets">My presets</string>
+    <string name="preset_name">Preset %d</string>
+    <string name="presets_hint">Save saves the current mode, hue, saturation and brightness. Tap a preset to apply it, long-press to delete.</string>
+    <string name="done">Done</string>
+    <string name="bookmarks_count">Bookmarks · %d</string>
+    <string name="show_list">Show</string>
+    <string name="hide_list">Hide</string>
+    <string name="sleep_short">Sleep</string>
+    <string name="bookmark_short">Bookmark</string>
 </resources>

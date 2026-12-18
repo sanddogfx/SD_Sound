@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
@@ -19,6 +21,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.sanddogfx.sdsound.core.AppLanguage
 import com.sanddogfx.sdsound.core.AudioFiles
 import com.sanddogfx.sdsound.core.Bookmark
+import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.LastSession
 import com.sanddogfx.sdsound.core.LibraryFolder
 import com.sanddogfx.sdsound.core.PlaybackSpeeds
@@ -27,11 +30,13 @@ import com.sanddogfx.sdsound.core.SeekSteps
 import com.sanddogfx.sdsound.core.ThemeMode
 import com.sanddogfx.sdsound.core.UpdateInfo
 import com.sanddogfx.sdsound.core.UpdateLogic
+import com.sanddogfx.sdsound.library.CoverLoader
 import com.sanddogfx.sdsound.library.DocEntry
 import com.sanddogfx.sdsound.library.DocumentBrowser
 import com.sanddogfx.sdsound.playback.PlaybackService
 import com.sanddogfx.sdsound.playback.SessionCommands
 import com.sanddogfx.sdsound.update.Updater
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,6 +87,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val c = app.container
     private val browser = DocumentBrowser(app)
     private val updater = Updater(app)
+    private val covers = CoverLoader(app)
 
     val settings = c.settings.settings
     val bookmarks = c.bookmarks.bookmarks
@@ -106,6 +112,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _library = MutableStateFlow(LibraryUiState(folders = c.library.folders.value, lastSession = c.positions.lastSession()))
     val library: StateFlow<LibraryUiState> = _library.asStateFlow()
+
+    private val _cover = MutableStateFlow<ImageBitmap?>(null)
+
+    /** Cover of the current file, or null when it has none. */
+    val cover: StateFlow<ImageBitmap?> = _cover.asStateFlow()
+    private var coverFor: String? = null
+    private var coverJob: Job? = null
 
     private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val update: StateFlow<UpdateState> = _update.asStateFlow()
@@ -155,6 +168,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         if (item == null) _library.update { it.copy(lastSession = c.positions.lastSession()) }
+        loadCover(item?.mediaId)
+    }
+
+    private fun loadCover(mediaId: String?) {
+        if (mediaId == coverFor) return
+        coverFor = mediaId
+        coverJob?.cancel()
+        _cover.value = null
+        if (mediaId == null) return
+        coverJob = viewModelScope.launch {
+            val bitmap = covers.load(mediaId)
+            if (coverFor == mediaId) _cover.value = bitmap?.asImageBitmap()
+        }
     }
 
     private fun applySleepExtras(extras: Bundle) {
@@ -318,6 +344,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setAutoUpdate(enabled: Boolean) = c.settings.update { it.copy(autoUpdateCheck = enabled) }
+
+    // ---- Backlight ----
+
+    fun setNight(night: Boolean) {
+        val mode = if (night) ThemeMode.DARK else ThemeMode.LIGHT
+        if (settings.value.theme != mode) setTheme(mode)
+    }
+
+    fun setHue(hue: Int) = c.settings.update { it.copy(hue = hue.coerceIn(0, 360)) }
+    fun setSaturation(value: Int) = c.settings.update { it.copy(saturation = value.coerceIn(0, 100)) }
+    fun setBrightness(value: Int) = c.settings.update { it.copy(brightness = value.coerceIn(-1, 100)) }
+
+    /** Saves the current look as a preset; [night] is the mode on screen now. */
+    fun savePreset(night: Boolean) = c.settings.update { s ->
+        val preset = InkPreset(night, s.hue, s.saturation, s.brightness)
+        if (preset in s.inkPresets) s else s.copy(inkPresets = s.inkPresets + preset)
+    }
+
+    fun applyPreset(preset: InkPreset) {
+        c.settings.update { it.copy(hue = preset.hue, saturation = preset.saturation, brightness = preset.brightness) }
+        setNight(preset.night)
+    }
+
+    fun deletePreset(preset: InkPreset) = c.settings.update { it.copy(inkPresets = it.inkPresets - preset) }
 
     // ---- Updates ----
 

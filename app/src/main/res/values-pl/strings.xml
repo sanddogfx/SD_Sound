@@ -62,4 +62,21 @@
     <string name="version">Wersja %s</string>
     <string name="queue_position">%1$d z %2$d</string>
     <string name="close">Zamknij</string>
+    <string name="mode_day">Dzień</string>
+    <string name="mode_night">Noc</string>
+    <string name="backlight">Podświetlenie</string>
+    <string name="backlight_setup">Dostosuj podświetlenie</string>
+    <string name="hue">Odcień</string>
+    <string name="saturation">Nasycenie</string>
+    <string name="brightness">Jasność</string>
+    <string name="brightness_system">Systemowa</string>
+    <string name="my_presets">Moje ustawienia</string>
+    <string name="preset_name">Ustawienie %d</string>
+    <string name="presets_hint">„Zapisz” zapamiętuje bieżący tryb, odcień, nasycenie i jasność. Dotknij ustawienia, aby je zastosować, przytrzymaj, aby usunąć.</string>
+    <string name="done">Gotowe</string>
+    <string name="bookmarks_count">Zakładki · %d</string>
+    <string name="show_list">Pokaż</string>
+    <string name="hide_list">Zwiń</string>
+    <string name="sleep_short">Sen</string>
+    <string name="bookmark_short">Zakładka</string>
 </resources>

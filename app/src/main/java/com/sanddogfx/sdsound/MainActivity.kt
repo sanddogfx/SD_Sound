@@ -3,6 +3,7 @@ package com.sanddogfx.sdsound
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +12,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +22,8 @@ import com.sanddogfx.sdsound.core.Bookmark
 import com.sanddogfx.sdsound.core.ThemeMode
 import com.sanddogfx.sdsound.core.TimeFormat
 import com.sanddogfx.sdsound.ui.AppScaffold
+import com.sanddogfx.sdsound.ui.BacklightActions
+import com.sanddogfx.sdsound.ui.BacklightDialog
 import com.sanddogfx.sdsound.ui.BookmarkDialog
 import com.sanddogfx.sdsound.ui.BookmarksScreen
 import com.sanddogfx.sdsound.ui.LibraryScreen
@@ -55,9 +59,17 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            SdTheme(dark) {
+            // Brightness of this app's window only; -1 keeps the system brightness.
+            LaunchedEffect(settings.brightness) {
+                val attrs = window.attributes
+                attrs.screenBrightness = if (settings.brightness < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                else settings.brightness / 100f
+                window.attributes = attrs
+            }
+            SdTheme(dark, settings.hue, settings.saturation) {
                 AppContent(
                     vm = vm,
+                    dark = dark,
                     onPickFolder = { pickFolder.launch(null) },
                     onPickFile = { pickFile.launch(arrayOf("audio/*")) },
                 )
@@ -78,12 +90,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable
-    private fun AppContent(vm: MainViewModel, onPickFolder: () -> Unit, onPickFile: () -> Unit) {
+    private fun AppContent(vm: MainViewModel, dark: Boolean, onPickFolder: () -> Unit, onPickFile: () -> Unit) {
         val player by vm.player.collectAsStateWithLifecycle()
         val library by vm.library.collectAsStateWithLifecycle()
         val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
         val settings by vm.settings.collectAsStateWithLifecycle()
         val update by vm.update.collectAsStateWithLifecycle()
+        val cover by vm.cover.collectAsStateWithLifecycle()
 
         var tab by rememberSaveable { mutableStateOf(Tab.LIBRARY) }
         var showSpeed by rememberSaveable { mutableStateOf(false) }
@@ -91,6 +104,7 @@ class MainActivity : AppCompatActivity() {
         var newBookmarkAt by rememberSaveable { mutableStateOf<Long?>(null) }
         var editing by rememberSaveable { mutableStateOf<String?>(null) }
         var updateDialogDismissed by rememberSaveable { mutableStateOf(false) }
+        var showBacklight by rememberSaveable { mutableStateOf(false) }
 
         if (openPlayerRequest) {
             tab = Tab.PLAYER
@@ -103,7 +117,13 @@ class MainActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val openBookmark: (Bookmark) -> Unit = { vm.openBookmark(it); tab = Tab.PLAYER }
 
-        AppScaffold(tab = tab, player = player, onTab = { tab = it }, onTogglePlay = vm::togglePlay) {
+        AppScaffold(
+            tab = tab,
+            player = player,
+            onTab = { tab = it },
+            onTogglePlay = vm::togglePlay,
+            onBacklight = { showBacklight = true },
+        ) {
             when (tab) {
                 Tab.LIBRARY -> LibraryScreen(
                     state = library,
@@ -125,6 +145,7 @@ class MainActivity : AppCompatActivity() {
                     state = player,
                     bookmarks = bookmarks.filter { it.mediaUri == player.mediaId }.sortedBy { it.positionMs },
                     now = now,
+                    cover = cover,
                     onTogglePlay = vm::togglePlay,
                     onSeekBy = vm::seekBy,
                     onSeekTo = vm::seekTo,
@@ -144,6 +165,7 @@ class MainActivity : AppCompatActivity() {
                     onTheme = vm::setTheme,
                     onLanguage = vm::setLanguage,
                     onAutoUpdate = vm::setAutoUpdate,
+                    onBacklight = { showBacklight = true },
                     onCheckUpdate = { updateDialogDismissed = true; vm.checkForUpdate() },
                     onDownload = {
                         when (val u = update) {
@@ -154,6 +176,22 @@ class MainActivity : AppCompatActivity() {
                     },
                 )
             }
+        }
+
+        if (showBacklight) {
+            BacklightDialog(
+                night = dark,
+                settings = settings,
+                actions = BacklightActions(
+                    onNight = vm::setNight,
+                    onHue = vm::setHue,
+                    onSaturation = vm::setSaturation,
+                    onBrightness = vm::setBrightness,
+                    onSavePreset = { vm.savePreset(dark) },
+                    onApplyPreset = vm::applyPreset,
+                    onDeletePreset = vm::deletePreset,
+                ),
+            ) { showBacklight = false }
         }
 
         if (showSpeed) SpeedDialog(player.speed, vm::setSpeed) { showSpeed = false }

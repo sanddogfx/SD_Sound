@@ -1,8 +1,12 @@
 package com.sanddogfx.sdsound.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -14,8 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.PlaybackSpeeds
 import com.sanddogfx.sdsound.core.SleepTimer
@@ -39,10 +44,18 @@ import com.sanddogfx.sdsound.core.TimeFormat
 import com.sanddogfx.sdsound.core.UpdateInfo
 import com.sanddogfx.sdsound.playback.SessionCommands
 
+/** Dialogs in the e-ink style: paper with a 2dp ink frame. */
+val InkDialogShape: Shape = RoundedCornerShape(18.dp)
+
+@Composable
+fun inkDialogModifier(): Modifier = Modifier.border(2.dp, palette.ink, InkDialogShape)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SpeedDialog(speed: Float, onSpeed: (Float) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
+        modifier = inkDialogModifier(),
+        shape = InkDialogShape,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.speed)) },
         text = {
@@ -52,22 +65,26 @@ fun SpeedDialog(speed: Float, onSpeed: (Float) -> Unit, onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilledTonalIconButton(onClick = { onSpeed(PlaybackSpeeds.step(speed, up = false)) }) {
-                        Icon(Icons.Filled.Remove, "−")
+                    InkButton(onClick = { onSpeed(PlaybackSpeeds.step(speed, up = false)) }, shape = CircleShape, contentPadding = PaddingValues(12.dp)) {
+                        Icon(Icons.Filled.Remove, "−", tint = palette.ink)
                     }
-                    Text(PlaybackSpeeds.label(speed), style = MaterialTheme.typography.headlineMedium)
-                    FilledTonalIconButton(onClick = { onSpeed(PlaybackSpeeds.step(speed, up = true)) }) {
-                        Icon(Icons.Filled.Add, "+")
+                    Text(PlaybackSpeeds.label(speed), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = palette.ink, style = tabular)
+                    InkButton(onClick = { onSpeed(PlaybackSpeeds.step(speed, up = true)) }, shape = CircleShape, contentPadding = PaddingValues(12.dp)) {
+                        Icon(Icons.Filled.Add, "+", tint = palette.ink)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlaybackSpeeds.presets.forEach { p ->
-                        FilterChip(
-                            selected = kotlin.math.abs(p - speed) < 0.001f,
-                            onClick = { onSpeed(p) },
-                            label = { Text(PlaybackSpeeds.label(p)) },
-                        )
+                        val selected = kotlin.math.abs(p - speed) < 0.001f
+                        InkButton(onClick = { onSpeed(p) }, strong = selected, shape = RoundedCornerShape(12.dp)) {
+                            Text(
+                                PlaybackSpeeds.label(p),
+                                color = palette.ink,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                style = tabular,
+                            )
+                        }
                     }
                 }
             }
@@ -85,6 +102,8 @@ fun SleepDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
+        modifier = inkDialogModifier(),
+        shape = InkDialogShape,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sleep_timer)) },
         text = {
@@ -92,13 +111,15 @@ fun SleepDialog(
                 if (endsAt != null) {
                     Text(
                         stringResource(R.string.sleep_remaining, TimeFormat.format((endsAt - now).coerceAtLeast(0))),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = palette.ink,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 } else if (endOfTrack) {
                     Text(
                         stringResource(R.string.sleep_until_end),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = palette.ink,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
@@ -136,6 +157,8 @@ fun BookmarkDialog(
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) {
         AlertDialog(
+            modifier = inkDialogModifier(),
+            shape = InkDialogShape,
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.delete_bookmark_q)) },
             confirmButton = { TextButton(onClick = { onDelete(); onDismiss() }) { Text(stringResource(R.string.delete)) } },
@@ -144,6 +167,8 @@ fun BookmarkDialog(
         return
     }
     AlertDialog(
+        modifier = inkDialogModifier(),
+        shape = InkDialogShape,
         onDismissRequest = onDismiss,
         title = {
             Text(stringResource(if (editing) R.string.edit_bookmark else R.string.add_bookmark) + " · " + TimeFormat.format(positionMs))
@@ -175,7 +200,7 @@ fun BookmarkDialog(
         dismissButton = {
             Row {
                 if (editing) TextButton(onClick = { confirmDelete = true }) {
-                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.delete), color = palette.ink)
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
@@ -186,6 +211,8 @@ fun BookmarkDialog(
 @Composable
 fun UpdateDialog(info: UpdateInfo, percent: Int?, onDownload: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
+        modifier = inkDialogModifier(),
+        shape = InkDialogShape,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.update_available, info.version.toString())) },
         text = {
@@ -195,7 +222,13 @@ fun UpdateDialog(info: UpdateInfo, percent: Int?, onDownload: () -> Unit, onDism
                     Spacer(Modifier.height(12.dp))
                     Text(stringResource(R.string.update_downloading, percent), textAlign = TextAlign.Start)
                     Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        progress = { percent / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = palette.ink,
+                        trackColor = palette.paper,
+                        drawStopIndicator = {},
+                    )
                 }
             }
         },

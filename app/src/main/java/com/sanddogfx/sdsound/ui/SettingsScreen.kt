@@ -10,29 +10,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.UpdateState
 import com.sanddogfx.sdsound.core.AppLanguage
 import com.sanddogfx.sdsound.core.Settings
 import com.sanddogfx.sdsound.core.ThemeMode
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: Settings,
@@ -43,9 +47,11 @@ fun SettingsScreen(
     onAutoUpdate: (Boolean) -> Unit = {},
     onCheckUpdate: () -> Unit = {},
     onDownload: () -> Unit = {},
+    onBacklight: () -> Unit = {},
 ) {
+    val p = palette
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(R.string.tab_settings)) })
+        InkScreenTitle(stringResource(R.string.tab_settings), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             SectionTitle(stringResource(R.string.settings_theme))
             listOf(
@@ -54,6 +60,13 @@ fun SettingsScreen(
                 ThemeMode.DARK to R.string.theme_dark,
             ).forEach { (mode, label) ->
                 RadioRow(stringResource(label), settings.theme == mode) { onTheme(mode) }
+            }
+            InkButton(
+                onClick = onBacklight,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            ) {
+                Icon(if (p.night) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, null, tint = p.ink)
+                Text(stringResource(R.string.backlight_setup), color = p.ink, fontWeight = FontWeight.SemiBold)
             }
 
             SectionTitle(stringResource(R.string.settings_language))
@@ -69,28 +82,49 @@ fun SettingsScreen(
 
             SectionTitle(stringResource(R.string.settings_updates))
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth()
+                    .toggleable(value = settings.autoUpdateCheck, onValueChange = onAutoUpdate, role = Role.Switch)
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.auto_check_updates), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(checked = settings.autoUpdateCheck, onCheckedChange = onAutoUpdate)
+                Text(stringResource(R.string.auto_check_updates), Modifier.weight(1f), fontSize = 16.sp, color = p.ink)
+                Switch(
+                    checked = settings.autoUpdateCheck,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = p.paper,
+                        checkedTrackColor = p.ink,
+                        checkedBorderColor = p.ink,
+                        checkedIconColor = p.ink,
+                        uncheckedThumbColor = p.ink,
+                        uncheckedTrackColor = p.paper,
+                        uncheckedBorderColor = p.ink,
+                        uncheckedIconColor = p.paper,
+                    ),
+                )
             }
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 when (update) {
                     is UpdateState.Available -> {
-                        Text(stringResource(R.string.update_available, update.info.version.toString()))
+                        Text(stringResource(R.string.update_available, update.info.version.toString()), fontSize = 16.sp, color = p.ink)
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = onDownload) { Text(stringResource(R.string.update_download)) }
+                        DownloadButton(onDownload)
                     }
                     is UpdateState.NeedsPermission -> {
-                        Text(stringResource(R.string.update_install_permission))
+                        Text(stringResource(R.string.update_install_permission), fontSize = 16.sp, color = p.ink)
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = onDownload) { Text(stringResource(R.string.update_download)) }
+                        DownloadButton(onDownload)
                     }
                     is UpdateState.Downloading -> {
-                        Text(stringResource(R.string.update_downloading, update.percent))
+                        Text(stringResource(R.string.update_downloading, update.percent), fontSize = 16.sp, color = p.ink, style = tabular)
                         Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(progress = { update.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            progress = { update.percent / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = p.ink,
+                            trackColor = p.paper,
+                            drawStopIndicator = {},
+                        )
                     }
                     else -> {
                         val status = when (update) {
@@ -100,45 +134,56 @@ fun SettingsScreen(
                             else -> null
                         }
                         if (status != null) {
-                            Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(status, fontSize = 15.sp, color = p.ink)
                             Spacer(Modifier.height(8.dp))
                         }
-                        OutlinedButton(onClick = onCheckUpdate, enabled = update != UpdateState.Checking) {
-                            Text(stringResource(R.string.check_updates))
+                        InkButton(onClick = { if (update != UpdateState.Checking) onCheckUpdate() }) {
+                            Text(stringResource(R.string.check_updates), color = p.ink, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    stringResource(R.string.version, versionName),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(stringResource(R.string.version, versionName), fontSize = 13.sp, color = p.ink, style = tabular)
             }
         }
     }
 }
 
 @Composable
+private fun DownloadButton(onClick: () -> Unit) {
+    val p = palette
+    InkButton(onClick = onClick, strong = true) {
+        Icon(Icons.Outlined.SystemUpdate, null, tint = p.ink)
+        Text(stringResource(R.string.update_download), color = p.ink, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
 private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp),
-    )
+    InkSectionLabel(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 4.dp))
 }
 
 @Composable
 private fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val p = palette
     Row(
         Modifier.fillMaxWidth()
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
             .padding(horizontal = 12.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(8.dp))
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            modifier = Modifier.padding(8.dp),
+            colors = RadioButtonDefaults.colors(selectedColor = p.ink, unselectedColor = p.ink),
+        )
         Spacer(Modifier.width(4.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            label,
+            fontSize = 16.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = p.ink,
+        )
     }
 }

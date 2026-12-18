@@ -1,65 +1,120 @@
 package com.sanddogfx.sdsound.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sanddogfx.sdsound.R
+import com.sanddogfx.sdsound.core.InkColors
 
-private val Light = lightColorScheme(
-    primary = Color(0xFF8A5300),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDDB5),
-    onPrimaryContainer = Color(0xFF2C1700),
-    secondary = Color(0xFF3F6F6A),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCDE8E3),
-    onSecondaryContainer = Color(0xFF0E2B27),
-    background = Color(0xFFFBF7F2),
-    onBackground = Color(0xFF1F1B16),
-    surface = Color(0xFFFBF7F2),
-    onSurface = Color(0xFF1F1B16),
-    surfaceVariant = Color(0xFFF0E6DA),
-    onSurfaceVariant = Color(0xFF51463A),
-    surfaceContainer = Color(0xFFF4ECE2),
-    surfaceContainerHigh = Color(0xFFEFE6DB),
-    surfaceContainerLow = Color(0xFFF8F1E9),
-    outline = Color(0xFF837567),
-    outlineVariant = Color(0xFFD5C4B3),
+/**
+ * Electronic-ink look: the whole app uses exactly two colours, [paper] and [ink].
+ * There are no greys and no transparency; hierarchy comes from size, weight and outlines.
+ */
+@Immutable
+data class InkPalette(val paper: Color, val ink: Color, val night: Boolean)
+
+val LocalInk = staticCompositionLocalOf { InkPalette(Color(0xFFF2F2F2), Color(InkColors.DAY_INK), false) }
+
+/** Shortcut for the two colours inside composables. */
+val palette: InkPalette @Composable get() = LocalInk.current
+
+val Golos = FontFamily(
+    Font(R.font.golos_text_regular, FontWeight.Normal),
+    Font(R.font.golos_text_medium, FontWeight.Medium),
+    Font(R.font.golos_text_semibold, FontWeight.SemiBold),
+    Font(R.font.golos_text_bold, FontWeight.Bold),
 )
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFFF2B35B),
-    onPrimary = Color(0xFF482A00),
-    primaryContainer = Color(0xFF673E00),
-    onPrimaryContainer = Color(0xFFFFDDB5),
-    secondary = Color(0xFF9CD0C9),
-    onSecondary = Color(0xFF033733),
-    secondaryContainer = Color(0xFF244E49),
-    onSecondaryContainer = Color(0xFFCDE8E3),
-    background = Color(0xFF121417),
-    onBackground = Color(0xFFE9E1D9),
-    surface = Color(0xFF121417),
-    onSurface = Color(0xFFE9E1D9),
-    surfaceVariant = Color(0xFF2A2D31),
-    onSurfaceVariant = Color(0xFFC9BFB4),
-    surfaceContainer = Color(0xFF1B1E22),
-    surfaceContainerHigh = Color(0xFF23262B),
-    surfaceContainerLow = Color(0xFF16191C),
-    outline = Color(0xFF948A80),
-    outlineVariant = Color(0xFF3E4146),
-)
+/** Digits of equal width, so running time does not jump. */
+val TabularNumbers = TextStyle(fontFeatureSettings = "tnum")
+
+/** The current text style with equal-width digits. */
+val tabular: TextStyle @Composable get() = LocalTextStyle.current.merge(TabularNumbers)
+
+private val AppTypography: Typography = Typography().let { t ->
+    fun TextStyle.g() = copy(fontFamily = Golos)
+    Typography(
+        displayLarge = t.displayLarge.g(),
+        displayMedium = t.displayMedium.g(),
+        displaySmall = t.displaySmall.g(),
+        headlineLarge = t.headlineLarge.g(),
+        headlineMedium = t.headlineMedium.g(),
+        headlineSmall = t.headlineSmall.g(),
+        titleLarge = t.titleLarge.g(),
+        titleMedium = t.titleMedium.g(),
+        titleSmall = t.titleSmall.g(),
+        bodyLarge = t.bodyLarge.g(),
+        bodyMedium = t.bodyMedium.g(),
+        bodySmall = t.bodySmall.g(),
+        labelLarge = t.labelLarge.g(),
+        labelMedium = t.labelMedium.g(),
+        labelSmall = t.labelSmall.g(),
+    )
+}
 
 private val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
 )
 
+private fun twoColourScheme(p: InkPalette): ColorScheme {
+    val paper = p.paper
+    val ink = p.ink
+    val base = if (p.night) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = ink, onPrimary = paper,
+        primaryContainer = paper, onPrimaryContainer = ink,
+        inversePrimary = paper,
+        secondary = ink, onSecondary = paper,
+        secondaryContainer = paper, onSecondaryContainer = ink,
+        tertiary = ink, onTertiary = paper,
+        tertiaryContainer = paper, onTertiaryContainer = ink,
+        background = paper, onBackground = ink,
+        surface = paper, onSurface = ink,
+        surfaceVariant = paper, onSurfaceVariant = ink,
+        surfaceTint = paper,
+        inverseSurface = ink, inverseOnSurface = paper,
+        error = ink, onError = paper,
+        errorContainer = paper, onErrorContainer = ink,
+        outline = ink, outlineVariant = ink,
+        surfaceBright = paper, surfaceDim = paper,
+        surfaceContainer = paper, surfaceContainerHigh = paper, surfaceContainerHighest = paper,
+        surfaceContainerLow = paper, surfaceContainerLowest = paper,
+    )
+}
+
 @Composable
-fun SdTheme(dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) Dark else Light, shapes = AppShapes, content = content)
+fun SdTheme(night: Boolean, hue: Int = 40, saturation: Int = 0, content: @Composable () -> Unit) {
+    val palette = remember(night, hue, saturation) {
+        InkPalette(
+            paper = Color(InkColors.paper(night, hue, saturation)),
+            ink = Color(InkColors.ink(night, hue, saturation)),
+            night = night,
+        )
+    }
+    CompositionLocalProvider(LocalInk provides palette) {
+        MaterialTheme(
+            colorScheme = twoColourScheme(palette),
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content,
+        )
+    }
 }
