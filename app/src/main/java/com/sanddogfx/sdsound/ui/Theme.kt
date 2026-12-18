@@ -27,7 +27,7 @@ import com.sanddogfx.sdsound.core.InkColors
  * There are no greys and no transparency; hierarchy comes from size, weight and outlines.
  */
 @Immutable
-data class InkPalette(val paper: Color, val ink: Color, val night: Boolean)
+data class InkPalette(val paper: Color, val ink: Color, val night: Boolean, val dim: Float = 1f)
 
 val LocalInk = staticCompositionLocalOf { InkPalette(Color(0xFFF2F2F2), Color(InkColors.DAY_INK), false) }
 
@@ -101,12 +101,13 @@ private fun twoColourScheme(p: InkPalette): ColorScheme {
 }
 
 @Composable
-fun SdTheme(night: Boolean, hue: Int = 40, saturation: Int = 0, content: @Composable () -> Unit) {
-    val palette = remember(night, hue, saturation) {
+fun SdTheme(night: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1, content: @Composable () -> Unit) {
+    val palette = remember(night, hue, saturation, brightness) {
         InkPalette(
-            paper = Color(InkColors.paper(night, hue, saturation)),
-            ink = Color(InkColors.ink(night, hue, saturation)),
+            paper = Color(InkColors.dim(InkColors.paper(night, hue, saturation), brightness)),
+            ink = Color(InkColors.dim(InkColors.ink(night, hue, saturation), brightness)),
             night = night,
+            dim = if (brightness < 0) 1f else brightness.coerceIn(InkColors.MIN_BRIGHTNESS, 100) / 100f,
         )
     }
     CompositionLocalProvider(LocalInk provides palette) {

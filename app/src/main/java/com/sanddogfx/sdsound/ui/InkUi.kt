@@ -201,7 +201,23 @@ fun InkCover(bitmap: ImageBitmap?, title: String, size: Dp, modifier: Modifier =
     val p = palette
     val shape = RoundedCornerShape(10.dp)
     if (bitmap != null) {
-        val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
+        val dim = p.dim
+        val grey = remember(dim) {
+            // Greyscale, darkened like the rest of the screen by the app backlight.
+            val r = 0.2126f * dim
+            val g = 0.7152f * dim
+            val b = 0.0722f * dim
+            ColorFilter.colorMatrix(
+                ColorMatrix(
+                    floatArrayOf(
+                        r, g, b, 0f, 0f,
+                        r, g, b, 0f, 0f,
+                        r, g, b, 0f, 0f,
+                        0f, 0f, 0f, 1f, 0f,
+                    ),
+                ),
+            )
+        }
         Image(
             bitmap = bitmap,
             contentDescription = null,

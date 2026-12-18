@@ -40,7 +40,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.sanddogfx.sdsound.R
+import com.sanddogfx.sdsound.core.InkColors
 import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.Settings
 import kotlin.math.roundToInt
@@ -67,7 +69,12 @@ fun BacklightDialog(night: Boolean, settings: Settings, actions: BacklightAction
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { window?.setDimAmount(0f) }
+        val view = LocalView.current
+        SideEffect {
+            window?.setDimAmount(0f)
+            // Android's buttons drawn in ink colour on a see-through bar, like in the main window.
+            window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = !night }
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -130,13 +137,12 @@ fun BacklightPanel(
             range = 0f..100f,
         ) { actions.onSaturation(it.roundToInt()) }
 
-        val systemBrightness = settings.brightness < 0
+        val level = if (settings.brightness < 0) 100 else settings.brightness.coerceIn(InkColors.MIN_BRIGHTNESS, 100)
         PanelSlider(
             label = stringResource(R.string.brightness),
-            valueText = if (systemBrightness) stringResource(R.string.brightness_system) else "${settings.brightness}%",
-            value = if (systemBrightness) 100f else settings.brightness.toFloat(),
-            range = 5f..100f,
-            onReset = if (systemBrightness) null else ({ actions.onBrightness(-1) }),
+            valueText = "$level%",
+            value = level.toFloat(),
+            range = InkColors.MIN_BRIGHTNESS.toFloat()..100f,
         ) { actions.onBrightness(it.roundToInt()) }
 
         Spacer(Modifier.height(16.dp))

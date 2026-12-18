@@ -108,6 +108,11 @@ class CoreTest {
         // Tinted paper is warmer: more red than blue.
         val warm = InkColors.paper(night = false, hue = 40, saturation = 60)
         assertTrue(((warm shr 16) and 0xFF) > (warm and 0xFF))
+        // App-side backlight: full and "-1" leave the colour, 50 % halves it, never below the minimum.
+        assertEquals(0xFFF2F2F2.toInt(), InkColors.dim(0xFFF2F2F2.toInt(), -1))
+        assertEquals(0xFFF2F2F2.toInt(), InkColors.dim(0xFFF2F2F2.toInt(), 100))
+        assertEquals(0xFF797979.toInt(), InkColors.dim(0xFFF2F2F2.toInt(), 50))
+        assertEquals(InkColors.dim(0xFFFFFFFF.toInt(), InkColors.MIN_BRIGHTNESS), InkColors.dim(0xFFFFFFFF.toInt(), 0))
     }
 
     @Test fun inkSettingsPersist() {
