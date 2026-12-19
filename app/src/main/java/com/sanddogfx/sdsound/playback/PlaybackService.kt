@@ -11,6 +11,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -59,8 +60,11 @@ class PlaybackService : MediaSessionService() {
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent("SD_Sound-Android")
             .setAllowCrossProtocolRedirects(true)
+        // DefaultDataSource reads files from folders (content://, file://) and hands web addresses to [http].
+        // Passing [http] alone made every file from a folder fail to play.
+        val dataSource = DefaultDataSource.Factory(this, http)
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(http))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(dataSource))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 /* handleAudioFocus = */ true,
@@ -127,6 +131,8 @@ class PlaybackService : MediaSessionService() {
     private fun saveCurrentPosition() {
         if (!::player.isInitialized) return
         val item = player.currentMediaItem ?: return
+        // A file that failed to load reports position 0; saving it would wipe the remembered place.
+        if (player.playerError != null || player.playbackState == Player.STATE_IDLE) return
         val c = container
         c.positions.save(item.mediaId, player.currentPosition, player.duration.coerceAtLeast(0))
         val items = (0 until player.mediaItemCount).map {
@@ -186,7 +192,8 @@ class PlaybackService : MediaSessionService() {
             reason: Int,
         ) {
             val oldItem = oldPosition.mediaItem ?: return
-            if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex) return
+            // Compare by file, not by index: opening another single file keeps index 0.
+            if (oldItem.mediaId == newPosition.mediaItem?.mediaId) return
             val positions = container.positions
             if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                 positions.clear(oldItem.mediaId) // finished
