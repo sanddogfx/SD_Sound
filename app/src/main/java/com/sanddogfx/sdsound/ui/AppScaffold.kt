@@ -52,6 +52,7 @@ import com.sanddogfx.sdsound.core.TimeFormat
 
 enum class Tab(val label: Int) {
     LIBRARY(R.string.tab_library),
+    PODCASTS(R.string.tab_podcasts),
     PLAYER(R.string.tab_player),
     BOOKMARKS(R.string.tab_bookmarks),
     SETTINGS(R.string.tab_settings),
@@ -75,7 +76,7 @@ fun AppScaffold(
             Column(Modifier.background(p.paper).navigationBarsPadding()) {
                 if (player.hasMedia && tab != Tab.PLAYER) MiniPlayer(player, onOpen = { onTab(Tab.PLAYER) }, onTogglePlay)
                 InkDivider()
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                Row(Modifier.fillMaxWidth()) {
                     Tab.entries.forEach { t -> NavItem(stringResource(t.label), t == tab, Modifier.weight(1f)) { onTab(t) } }
                 }
             }
@@ -120,12 +121,12 @@ private fun NavItem(label: String, selected: Boolean, modifier: Modifier, onClic
     ) {
         Text(
             label,
-            fontSize = 14.sp,
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = p.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 2.dp).drawBehind {
+            modifier = Modifier.drawBehind {
                 if (selected) {
                     val y = size.height + 5.dp.toPx()
                     drawLine(p.ink, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())

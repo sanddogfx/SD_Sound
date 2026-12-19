@@ -5,6 +5,7 @@ import android.content.Context
 import com.sanddogfx.sdsound.core.BookmarkRepository
 import com.sanddogfx.sdsound.core.KeyValueStore
 import com.sanddogfx.sdsound.core.LibraryStore
+import com.sanddogfx.sdsound.core.PodcastStore
 import com.sanddogfx.sdsound.core.PositionStore
 import com.sanddogfx.sdsound.core.SettingsStore
 
@@ -18,6 +19,7 @@ class AppContainer(context: Context) {
     val library = LibraryStore(kv)
     val bookmarks = BookmarkRepository(kv)
     val positions = PositionStore(positionsKv)
+    val podcasts = PodcastStore(kv)
 }
 
 class SdApp : Application() {

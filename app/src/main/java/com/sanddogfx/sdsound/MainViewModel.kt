@@ -23,7 +23,10 @@ import com.sanddogfx.sdsound.core.AudioFiles
 import com.sanddogfx.sdsound.core.Bookmark
 import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.LastSession
+import com.sanddogfx.sdsound.core.Episode
 import com.sanddogfx.sdsound.core.LibraryFolder
+import com.sanddogfx.sdsound.core.Podcast
+import com.sanddogfx.sdsound.core.PodcastCountries
 import com.sanddogfx.sdsound.core.PlaybackSpeeds
 import com.sanddogfx.sdsound.core.QueueItem
 import com.sanddogfx.sdsound.core.SeekSteps
@@ -35,6 +38,8 @@ import com.sanddogfx.sdsound.library.DocEntry
 import com.sanddogfx.sdsound.library.DocumentBrowser
 import com.sanddogfx.sdsound.playback.PlaybackService
 import com.sanddogfx.sdsound.playback.SessionCommands
+import com.sanddogfx.sdsound.podcast.EpisodeDownloader
+import com.sanddogfx.sdsound.podcast.PodcastClient
 import com.sanddogfx.sdsound.update.Updater
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,6 +52,10 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import android.app.DownloadManager
+import java.util.Locale
 
 data class PlayerUiState(
     val mediaId: String? = null,
@@ -73,6 +82,40 @@ data class LibraryUiState(
     val lastSession: LastSession? = null,
 )
 
+enum class PodcastSection { SUBSCRIPTIONS, TOP }
+
+data class PodcastListState(
+    val items: List<Podcast> = emptyList(),
+    val loading: Boolean = false,
+    val error: Boolean = false,
+)
+
+data class PodcastDetailState(
+    val podcast: Podcast,
+    val episodes: List<Episode> = emptyList(),
+    val loading: Boolean = true,
+    val error: Boolean = false,
+)
+
+data class PodcastsUiState(
+    val section: PodcastSection = PodcastSection.SUBSCRIPTIONS,
+    val country: String = "US",
+    val genreId: Int? = null,
+    /** Text in the search box. */
+    val query: String = "",
+    /** The term of the search whose results are shown, or null when no search is open. */
+    val searched: String? = null,
+    val list: PodcastListState = PodcastListState(),
+    val detail: PodcastDetailState? = null,
+) {
+    val canGoBack: Boolean get() = detail != null || searched != null
+}
+
+sealed interface EpisodeDownload {
+    data object Done : EpisodeDownload
+    data class Active(val percent: Int) : EpisodeDownload
+}
+
 sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
@@ -88,9 +131,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val browser = DocumentBrowser(app)
     private val updater = Updater(app)
     private val covers = CoverLoader(app)
+    private val podcastClient = PodcastClient()
+    private val downloader = EpisodeDownloader(app)
 
     val settings = c.settings.settings
     val bookmarks = c.bookmarks.bookmarks
+    val subscriptions = c.podcasts.subscriptions
 
     private var controller: MediaController? = null
     private val controllerFuture: ListenableFuture<MediaController>
@@ -123,6 +169,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val update: StateFlow<UpdateState> = _update.asStateFlow()
 
+    private val _podcasts = MutableStateFlow(PodcastsUiState(country = PodcastCountries.default(Locale.getDefault().country)))
+    val podcasts: StateFlow<PodcastsUiState> = _podcasts.asStateFlow()
+    private val downloadPercent = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Per episode (by audio URL): downloaded, or percent while downloading. */
+    val downloads: StateFlow<Map<String, EpisodeDownload>> =
+        combine(c.podcasts.downloaded, c.podcasts.pending, downloadPercent) { done, pending, percent ->
+            done.mapValues<String, String, EpisodeDownload> { EpisodeDownload.Done } +
+                pending.mapValues { EpisodeDownload.Active(percent[it.key] ?: 0) }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    private var listJob: Job? = null
+    private var detailJob: Job? = null
+    private var pollJob: Job? = null
+
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = refresh()
     }
@@ -143,6 +203,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }, ContextCompat.getMainExecutor(app))
 
         viewModelScope.launch { c.library.folders.collect { f -> _library.update { it.copy(folders = f) } } }
+
+        // Nothing subscribed yet: open on the charts, that is where people look for something new.
+        if (c.podcasts.subscriptions.value.isEmpty()) {
+            _podcasts.update { it.copy(section = PodcastSection.TOP) }
+        }
+
+        viewModelScope.launch {
+            // Forget downloads whose file was removed from outside.
+            val gone = withContext(Dispatchers.IO) { c.podcasts.downloaded.value.filter { !downloader.exists(it.value) }.keys }
+            gone.forEach(c.podcasts::removeDownload)
+            pollDownloads()
+        }
 
         if (UpdateLogic.shouldAutoCheck(settings.value, System.currentTimeMillis())) checkForUpdate(auto = true)
     }
@@ -176,7 +248,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         coverFor = mediaId
         coverJob?.cancel()
         _cover.value = null
-        if (mediaId == null) return
+        if (mediaId == null || mediaId.startsWith("http", ignoreCase = true)) return
         coverJob = viewModelScope.launch {
             val bitmap = covers.load(mediaId)
             if (coverFor == mediaId) _cover.value = bitmap?.asImageBitmap()
@@ -193,7 +265,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun mediaItem(q: QueueItem): MediaItem = MediaItem.Builder()
         .setMediaId(q.uri)
-        .setUri(q.uri)
+        // Podcast episodes are identified by their web address; a downloaded copy is played from the file.
+        .setUri(c.podcasts.localUri(q.uri) ?: q.uri)
         .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(q.uri)).build())
         .setMediaMetadata(MediaMetadata.Builder().setTitle(q.title).build())
         .build()
@@ -326,6 +399,153 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val entries = browser.list(Uri.parse(target.treeUri), target.documentId)
             if (_library.value.path == path) _library.update { it.copy(entries = entries, loading = false) }
+        }
+    }
+
+    // ---- Podcasts ----
+
+    fun setPodcastSection(section: PodcastSection) {
+        _podcasts.update { it.copy(section = section) }
+    }
+
+    fun setPodcastCountry(code: String) {
+        _podcasts.update { it.copy(country = code) }
+        loadTop()
+    }
+
+    fun setPodcastGenre(genreId: Int?) {
+        _podcasts.update { it.copy(genreId = genreId) }
+        loadTop()
+    }
+
+    fun setPodcastQuery(text: String) = _podcasts.update { it.copy(query = text) }
+
+    fun loadTop() {
+        val s = _podcasts.value
+        listJob?.cancel()
+        _podcasts.update { it.copy(searched = null, list = PodcastListState(loading = true)) }
+        listJob = viewModelScope.launch {
+            val result = runCatching { podcastClient.chart(s.country, s.genreId) }
+            _podcasts.update {
+                it.copy(list = result.fold({ items -> PodcastListState(items) }, { PodcastListState(error = true) }))
+            }
+        }
+    }
+
+    fun searchPodcasts() {
+        val s = _podcasts.value
+        val term = s.query.trim()
+        if (term.isEmpty()) return
+        listJob?.cancel()
+        _podcasts.update { it.copy(searched = term, list = PodcastListState(loading = true)) }
+        listJob = viewModelScope.launch {
+            val result = runCatching { podcastClient.search(term, s.country) }
+            _podcasts.update {
+                if (it.searched != term) it
+                else it.copy(list = result.fold({ items -> PodcastListState(items) }, { PodcastListState(error = true) }))
+            }
+        }
+    }
+
+    fun closeSearch() {
+        listJob?.cancel()
+        _podcasts.update { it.copy(searched = null, query = "", list = PodcastListState()) }
+        if (_podcasts.value.section == PodcastSection.TOP) loadTop()
+    }
+
+    fun retryPodcasts() {
+        if (_podcasts.value.searched != null) searchPodcasts() else loadTop()
+    }
+
+    fun openPodcast(podcast: Podcast) {
+        detailJob?.cancel()
+        _podcasts.update { it.copy(detail = PodcastDetailState(podcast)) }
+        detailJob = viewModelScope.launch {
+            val result = runCatching {
+                val full = podcastClient.withFeed(podcast, _podcasts.value.country)
+                full to podcastClient.feed(full.feedUrl!!)
+            }
+            _podcasts.update { st ->
+                val d = st.detail ?: return@update st
+                if (d.podcast.id != podcast.id || d.podcast.title != podcast.title) return@update st
+                result.fold(
+                    { (full, feed) ->
+                        st.copy(detail = d.copy(
+                            podcast = full.copy(author = full.author.ifBlank { feed.author }),
+                            episodes = feed.episodes,
+                            loading = false,
+                        ))
+                    },
+                    { st.copy(detail = d.copy(loading = false, error = true)) },
+                )
+            }
+        }
+    }
+
+    fun closePodcast() {
+        detailJob?.cancel()
+        _podcasts.update { it.copy(detail = null) }
+    }
+
+    /** Back inside the podcasts tab; false when already at its top. */
+    fun podcastsBack(): Boolean {
+        val s = _podcasts.value
+        when {
+            s.detail != null -> closePodcast()
+            s.searched != null -> closeSearch()
+            else -> return false
+        }
+        return true
+    }
+
+    fun toggleSubscription(podcast: Podcast) {
+        val feed = podcast.feedUrl ?: return
+        if (c.podcasts.isSubscribed(feed)) c.podcasts.unsubscribe(feed) else c.podcasts.subscribe(podcast)
+    }
+
+    fun playEpisode(episode: Episode) {
+        playQueue(listOf(QueueItem(episode.audioUrl, episode.title)), 0)
+    }
+
+    fun downloadEpisode(episode: Episode) {
+        val url = episode.audioUrl
+        if (c.podcasts.localUri(url) != null || url in c.podcasts.pending.value) return
+        val id = runCatching { downloader.enqueue(url, episode.title) }.getOrNull() ?: return
+        c.podcasts.addPending(url, id)
+        pollDownloads()
+    }
+
+    /** Cancels a running download or deletes a finished one. */
+    fun removeEpisodeDownload(episode: Episode) {
+        val url = episode.audioUrl
+        c.podcasts.pending.value[url]?.let {
+            downloader.cancel(it)
+            c.podcasts.finishDownload(url, null)
+        }
+        c.podcasts.localUri(url)?.let {
+            downloader.delete(it)
+            c.podcasts.removeDownload(url)
+        }
+    }
+
+    /** Checks running downloads every 1.5 s, only while there are any. */
+    private fun pollDownloads() {
+        if (pollJob?.isActive == true) return
+        pollJob = viewModelScope.launch {
+            while (c.podcasts.pending.value.isNotEmpty()) {
+                val percent = HashMap<String, Int>()
+                for ((url, id) in c.podcasts.pending.value) {
+                    val q = downloader.query(id)
+                    when {
+                        q == null || q.status == DownloadManager.STATUS_FAILED -> c.podcasts.finishDownload(url, null)
+                        q.status == DownloadManager.STATUS_SUCCESSFUL -> c.podcasts.finishDownload(url, q.localUri)
+                        else -> percent[url] = q.percent
+                    }
+                }
+                downloadPercent.value = percent
+                delay(1_500)
+            }
+            downloadPercent.value = emptyMap()
         }
     }
 
