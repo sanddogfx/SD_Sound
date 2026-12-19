@@ -25,6 +25,7 @@ import com.sanddogfx.sdsound.ui.LibraryScreen
 import com.sanddogfx.sdsound.ui.PlayerScreen
 import com.sanddogfx.sdsound.ui.PodcastMenu
 import com.sanddogfx.sdsound.ui.PodcastsScreen
+import com.sanddogfx.sdsound.ui.QueueScreen
 import com.sanddogfx.sdsound.ui.SdTheme
 import com.sanddogfx.sdsound.ui.SettingsScreen
 import com.sanddogfx.sdsound.ui.Tab
@@ -115,6 +116,11 @@ class ScreenshotTest {
         inkPresets = listOf(InkPreset(false, 36, 55, 70), InkPreset(true, 30, 80, 20), InkPreset(false, 120, 25, -1)),
     )
 
+
+    private val queueItems = (1..12).map { QueueItem("content://book/%02d".format(it), "Мастер и Маргарита — Глава $it") }
+    @Composable private fun queueScreen() = AppScaffold(Tab.PLAYER, player) { QueueScreen(queueItems, currentIndex = 2) }
+    @Test fun queue_dark() = shot("20_queue", true) { queueScreen() }
+    @Test fun queue_light() = shot("20_queue", false) { queueScreen() }
 
     @Test fun player_dark() = shot("1_player", true) { playerScreen() }
     @Test fun player_light() = shot("1_player", false) { playerScreen() }

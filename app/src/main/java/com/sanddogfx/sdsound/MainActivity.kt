@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sanddogfx.sdsound.core.Bookmark
+import com.sanddogfx.sdsound.core.QueueMode
 import com.sanddogfx.sdsound.core.ThemeMode
 import com.sanddogfx.sdsound.core.TimeFormat
 import com.sanddogfx.sdsound.ui.AppScaffold
@@ -33,6 +34,7 @@ import com.sanddogfx.sdsound.ui.LibraryScreen
 import com.sanddogfx.sdsound.ui.PlayerScreen
 import com.sanddogfx.sdsound.ui.PodcastActions
 import com.sanddogfx.sdsound.ui.PodcastsScreen
+import com.sanddogfx.sdsound.ui.QueueScreen
 import com.sanddogfx.sdsound.ui.SdTheme
 import com.sanddogfx.sdsound.ui.SettingsScreen
 import com.sanddogfx.sdsound.ui.SleepDialog
@@ -40,6 +42,8 @@ import com.sanddogfx.sdsound.ui.SpeedDialog
 import com.sanddogfx.sdsound.ui.Tab
 import com.sanddogfx.sdsound.ui.UpdateDialog
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 
 class MainActivity : AppCompatActivity() {
     private val vm: MainViewModel by viewModels()
@@ -110,6 +114,7 @@ class MainActivity : AppCompatActivity() {
         val podcasts by vm.podcasts.collectAsStateWithLifecycle()
         val subscriptions by vm.subscriptions.collectAsStateWithLifecycle()
         val downloads by vm.downloads.collectAsStateWithLifecycle()
+        val queue by vm.queue.collectAsStateWithLifecycle()
 
         var tab by rememberSaveable { mutableStateOf(Tab.LIBRARY) }
         var showSpeed by rememberSaveable { mutableStateOf(false) }
@@ -118,6 +123,12 @@ class MainActivity : AppCompatActivity() {
         var editing by rememberSaveable { mutableStateOf<String?>(null) }
         var updateDialogDismissed by rememberSaveable { mutableStateOf(false) }
         var showBacklight by rememberSaveable { mutableStateOf(false) }
+        var showQueue by rememberSaveable { mutableStateOf(false) }
+        val context = LocalContext.current
+        val queued: (QueueMode) -> Unit = { mode ->
+            val text = if (mode == QueueMode.NEXT) R.string.queued_next else R.string.queued_end
+            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        }
 
         if (openPlayerRequest) {
             tab = Tab.PLAYER
@@ -127,6 +138,8 @@ class MainActivity : AppCompatActivity() {
         BackHandler(enabled = tab == Tab.LIBRARY && library.path.isNotEmpty()) { vm.navigateUp() }
         BackHandler(enabled = tab != Tab.LIBRARY) { tab = Tab.LIBRARY }
         BackHandler(enabled = tab == Tab.PODCASTS && podcasts.canGoBack) { vm.podcastsBack() }
+        BackHandler(enabled = tab == Tab.PLAYER && showQueue) { showQueue = false }
+        if (showQueue && !player.hasMedia) showQueue = false
 
         val now = System.currentTimeMillis()
         val openBookmark: (Bookmark) -> Unit = { vm.openBookmark(it); tab = Tab.PLAYER }
@@ -134,7 +147,7 @@ class MainActivity : AppCompatActivity() {
         AppScaffold(
             tab = tab,
             player = player,
-            onTab = { tab = it },
+            onTab = { showQueue = false; tab = it },
             onTogglePlay = vm::togglePlay,
             onBacklight = { showBacklight = true },
             podcastsBadge = podcasts.newItems.isNotEmpty(),
@@ -156,6 +169,7 @@ class MainActivity : AppCompatActivity() {
                     },
                     onUp = { vm.navigateUp() },
                     onContinue = { vm.continueLast(); tab = Tab.PLAYER },
+                    onQueueFile = { e, mode -> vm.addFileToQueue(e, mode); queued(mode) },
                 )
                 Tab.PODCASTS -> PodcastsScreen(
                     state = podcasts,
@@ -179,9 +193,18 @@ class MainActivity : AppCompatActivity() {
                         onPlay = { vm.playEpisode(it); tab = Tab.PLAYER },
                         onDownload = vm::downloadEpisode,
                         onRemoveDownload = vm::removeEpisodeDownload,
+                        onQueue = { ep, mode -> vm.addEpisodeToQueue(ep, mode); queued(mode) },
                     ),
                 )
-                Tab.PLAYER -> PlayerScreen(
+                Tab.PLAYER -> if (showQueue) QueueScreen(
+                    items = queue,
+                    currentIndex = player.index,
+                    onBack = { showQueue = false },
+                    onPlay = vm::playQueueItem,
+                    onMove = vm::moveQueueItem,
+                    onRemove = vm::removeQueueItem,
+                    onClearUpcoming = vm::clearUpcoming,
+                ) else PlayerScreen(
                     state = player,
                     bookmarks = bookmarks.filter { it.mediaUri == player.mediaId }.sortedBy { it.positionMs },
                     now = now,
@@ -196,6 +219,7 @@ class MainActivity : AppCompatActivity() {
                     onAddBookmark = { newBookmarkAt = player.positionMs },
                     onOpenBookmark = openBookmark,
                     onEditBookmark = { editing = it.id },
+                    onOpenQueue = { showQueue = true },
                 )
                 Tab.BOOKMARKS -> BookmarksScreen(bookmarks, onOpen = openBookmark, onEdit = { editing = it.id })
                 Tab.SETTINGS -> SettingsScreen(

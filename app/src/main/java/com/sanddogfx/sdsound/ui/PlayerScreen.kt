@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -77,6 +78,7 @@ fun PlayerScreen(
     onAddBookmark: () -> Unit = {},
     onOpenBookmark: (Bookmark) -> Unit = {},
     onEditBookmark: (Bookmark) -> Unit = {},
+    onOpenQueue: () -> Unit = {},
     initiallyShowBookmarks: Boolean = false,
 ) {
     if (!state.hasMedia) {
@@ -105,6 +107,7 @@ fun PlayerScreen(
                 if (state.count > 1) {
                     Text(
                         stringResource(R.string.queue_position, state.index + 1, state.count),
+                        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenQueue).padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 13.sp,
                         color = p.ink,
                     )
@@ -206,7 +209,7 @@ fun PlayerScreen(
                 )
             }
         }
-        // Previous file, add bookmark, next file.
+        // Previous file, add bookmark, queue, next file.
         Row(
             Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -217,6 +220,9 @@ fun PlayerScreen(
             InkButton(onClick = onAddBookmark, strong = true, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                 Icon(Icons.Outlined.BookmarkAdd, null, tint = p.ink, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.bookmark_short), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.ink)
+            }
+            InkButton(onClick = onOpenQueue, modifier = Modifier.width(64.dp).heightIn(min = 52.dp)) {
+                Icon(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.queue_open), tint = p.ink)
             }
             InkButton(
                 onClick = onNext,

@@ -30,7 +30,10 @@ import com.sanddogfx.sdsound.core.Podcast
 import com.sanddogfx.sdsound.core.PodcastUpdates
 import com.sanddogfx.sdsound.core.PodcastCountries
 import com.sanddogfx.sdsound.core.PlaybackSpeeds
+import com.sanddogfx.sdsound.core.PlayQueue
 import com.sanddogfx.sdsound.core.QueueItem
+import com.sanddogfx.sdsound.core.QueueMode
+import com.sanddogfx.sdsound.core.QueueOp
 import com.sanddogfx.sdsound.core.SeekSteps
 import com.sanddogfx.sdsound.core.ThemeMode
 import com.sanddogfx.sdsound.core.UpdateInfo
@@ -169,6 +172,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else s
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), _player.value)
 
+    private val _queue = MutableStateFlow<List<QueueItem>>(emptyList())
+
+    /** Everything in the player's queue, in play order. Rebuilt only when the queue changes. */
+    val queue: StateFlow<List<QueueItem>> = _queue.asStateFlow()
+
     private val _library = MutableStateFlow(LibraryUiState(folders = c.library.folders.value, lastSession = c.positions.lastSession()))
     val library: StateFlow<LibraryUiState> = _library.asStateFlow()
 
@@ -198,7 +206,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var pollJob: Job? = null
 
     private val playerListener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh()
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) refreshQueue()
+            refresh()
+        }
     }
 
     init {
@@ -212,6 +223,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ctrl = runCatching { controllerFuture.get() }.getOrNull() ?: return@addListener
             controller = ctrl
             ctrl.addListener(playerListener)
+            refreshQueue()
             refresh()
             applySleepExtras(ctrl.sessionExtras)
         }, ContextCompat.getMainExecutor(app))
@@ -259,6 +271,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loadCover(item?.mediaId)
     }
 
+    private fun refreshQueue() {
+        val ctrl = controller ?: return
+        _queue.value = (0 until ctrl.mediaItemCount).map {
+            val mi = ctrl.getMediaItemAt(it)
+            QueueItem(mi.mediaId, mi.mediaMetadata.title?.toString().orEmpty())
+        }
+    }
+
     private fun loadCover(mediaId: String?) {
         if (mediaId == coverFor) return
         coverFor = mediaId
@@ -279,13 +299,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Playback ----
 
-    private fun mediaItem(q: QueueItem): MediaItem = MediaItem.Builder()
-        .setMediaId(q.uri)
+    private fun mediaItem(q: QueueItem): MediaItem {
         // Podcast episodes are identified by their web address; a downloaded copy is played from the file.
-        .setUri(c.podcasts.localUri(q.uri) ?: q.uri)
-        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(q.uri)).build())
+        // The controller does not pass the plain uri to the service, so the file goes in the request metadata.
+        val playFrom = c.podcasts.localUri(q.uri) ?: q.uri
+        return MediaItem.Builder()
+        .setMediaId(q.uri)
+        .setUri(playFrom)
+        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(playFrom)).build())
         .setMediaMetadata(MediaMetadata.Builder().setTitle(q.title).build())
         .build()
+    }
 
     fun playQueue(items: List<QueueItem>, index: Int, positionMs: Long? = null) {
         val ctrl = controller ?: return
@@ -314,6 +338,80 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         val name = browser.queryName(uri) ?: uri.lastPathSegment.orEmpty()
         playQueue(listOf(QueueItem(uri.toString(), AudioFiles.displayTitle(name))), 0)
+    }
+
+    // ---- Queue ----
+
+    /**
+     * Puts [items] into the queue without interrupting what plays. With nothing loaded, the last
+     * session is restored first (paused), so "Continue" and the queue stay the same thing.
+     */
+    fun addToQueue(items: List<QueueItem>, mode: QueueMode) {
+        val ctrl = controller ?: return
+        if (items.isEmpty()) return
+        if (ctrl.mediaItemCount == 0) {
+            val base = c.positions.lastSession() ?: LastSession(emptyList(), 0)
+            val s = PlayQueue.apply(base, PlayQueue.add(base.items, base.index, items, mode))
+            val cur = s.current ?: return
+            ctrl.setMediaItems(s.items.map(::mediaItem), s.index, c.positions.get(cur.uri))
+            ctrl.prepare()
+            c.positions.saveSession(s)
+            return
+        }
+        val now = _queue.value.takeIf { it.size == ctrl.mediaItemCount } ?: run { refreshQueue(); _queue.value }
+        for (op in PlayQueue.add(now, ctrl.currentMediaItemIndex, items, mode)) {
+            when (op) {
+                is QueueOp.Remove -> ctrl.removeMediaItem(op.index)
+                is QueueOp.Insert -> ctrl.addMediaItems(op.index, op.items.map(::mediaItem))
+                is QueueOp.Move -> ctrl.moveMediaItem(op.from, op.to)
+            }
+        }
+        saveQueue()
+    }
+
+    fun addFileToQueue(entry: DocEntry, mode: QueueMode) =
+        addToQueue(listOf(QueueItem(entry.uri, AudioFiles.displayTitle(entry.name))), mode)
+
+    fun addEpisodeToQueue(episode: Episode, mode: QueueMode) =
+        addToQueue(listOf(QueueItem(episode.audioUrl, episode.title)), mode)
+
+    fun moveQueueItem(from: Int, to: Int) {
+        val ctrl = controller ?: return
+        if (from == to || from !in 0 until ctrl.mediaItemCount || to !in 0 until ctrl.mediaItemCount) return
+        ctrl.moveMediaItem(from, to)
+        saveQueue()
+    }
+
+    fun removeQueueItem(index: Int) {
+        val ctrl = controller ?: return
+        if (index !in 0 until ctrl.mediaItemCount || index == ctrl.currentMediaItemIndex) return
+        ctrl.removeMediaItem(index)
+        saveQueue()
+    }
+
+    /** Removes everything after the file that plays now. */
+    fun clearUpcoming() {
+        val ctrl = controller ?: return
+        val from = ctrl.currentMediaItemIndex + 1
+        if (from >= ctrl.mediaItemCount) return
+        ctrl.removeMediaItems(from, ctrl.mediaItemCount)
+        saveQueue()
+    }
+
+    fun playQueueItem(index: Int) {
+        val ctrl = controller ?: return
+        if (index !in 0 until ctrl.mediaItemCount) return
+        // The service seeks to the saved position of that file when it starts.
+        ctrl.seekToDefaultPosition(index)
+        if (ctrl.playbackState == Player.STATE_IDLE) ctrl.prepare()
+        ctrl.play()
+    }
+
+    /** The queue survives restarts as the last session (the service also saves it while playing). */
+    private fun saveQueue() {
+        refreshQueue()
+        val ctrl = controller ?: return
+        c.positions.saveSession(LastSession(_queue.value, ctrl.currentMediaItemIndex).takeIf { it.items.isNotEmpty() })
     }
 
     fun togglePlay() {
