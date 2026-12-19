@@ -141,4 +141,13 @@
     <string name="podcasts_new_empty_hint">Tutaj pojawią się nowe odcinki z Twoich subskrypcji. Sprawdzamy je przy otwarciu aplikacji.</string>
     <string name="new_badge">nowe</string>
     <string name="new_badge_count">nowe: %d</string>
+    <string name="recent_title">Ostatnio słuchane</string>
+    <string name="folders_title">Foldery</string>
+    <string name="time_left">zostało %s</string>
+    <string name="listened">przesłuchane</string>
+    <string name="mark_listened">Oznacz jako przesłuchane</string>
+    <string name="unmark_listened">Oznacz jako nieprzesłuchane</string>
+    <string name="remove_from_recent">Usuń z ostatnich</string>
+    <string name="recent_more">Pokaż wszystkie (%d)</string>
+    <string name="recent_less">Zwiń</string>
 </resources>

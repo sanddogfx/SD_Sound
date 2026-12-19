@@ -141,4 +141,13 @@
     <string name="podcasts_new_empty_hint">Тут з\'явяцца новыя выпускі вашых падпісак. Праверка ідзе пры адкрыцці праграмы.</string>
     <string name="new_badge">новае</string>
     <string name="new_badge_count">новых: %d</string>
+    <string name="recent_title">Нядаўнія</string>
+    <string name="folders_title">Папкі</string>
+    <string name="time_left">засталося %s</string>
+    <string name="listened">праслухана</string>
+    <string name="mark_listened">Пазначыць як праслуханае</string>
+    <string name="unmark_listened">Зняць адзнаку «праслухана»</string>
+    <string name="remove_from_recent">Прыбраць з нядаўніх</string>
+    <string name="recent_more">Паказаць усе (%d)</string>
+    <string name="recent_less">Згарнуць</string>
 </resources>

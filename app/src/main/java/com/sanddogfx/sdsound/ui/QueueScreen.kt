@@ -26,6 +26,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.QueuePlayNext
+import androidx.compose.material.icons.outlined.RemoveDone
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -173,7 +175,16 @@ fun QueueScreen(
 
 /** Long-press menu on a file or an episode: put it into the queue. */
 @Composable
-fun QueueMenu(expanded: Boolean, onDismiss: () -> Unit, onAdd: (QueueMode) -> Unit) {
+fun QueueMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    /** Listened mark of the item, or null to leave the mark out of the menu. */
+    finished: Boolean? = null,
+    onFinished: (Boolean) -> Unit = {},
+    /** When set, the menu offers to take the item off the Recent list. */
+    onRemoveRecent: (() -> Unit)? = null,
+    onAdd: (QueueMode) -> Unit,
+) {
     val p = palette
     DropdownMenu(
         expanded = expanded,
@@ -194,5 +205,32 @@ fun QueueMenu(expanded: Boolean, onDismiss: () -> Unit, onAdd: (QueueMode) -> Un
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null, tint = p.ink, modifier = Modifier.size(22.dp)) },
             onClick = { onDismiss(); onAdd(QueueMode.END) },
         )
+        if (finished != null) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(if (finished) R.string.unmark_listened else R.string.mark_listened),
+                        color = p.ink,
+                        fontSize = 16.sp,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        if (finished) Icons.Outlined.RemoveDone else Icons.Outlined.TaskAlt,
+                        null,
+                        tint = p.ink,
+                        modifier = Modifier.size(22.dp),
+                    )
+                },
+                onClick = { onDismiss(); onFinished(!finished) },
+            )
+        }
+        if (onRemoveRecent != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.remove_from_recent), color = p.ink, fontSize = 16.sp) },
+                leadingIcon = { Icon(Icons.Outlined.Close, null, tint = p.ink, modifier = Modifier.size(22.dp)) },
+                onClick = { onDismiss(); onRemoveRecent() },
+            )
+        }
     }
 }

@@ -135,6 +135,7 @@ class PlaybackService : MediaSessionService() {
         if (player.playerError != null || player.playbackState == Player.STATE_IDLE) return
         val c = container
         c.positions.save(item.mediaId, player.currentPosition, player.duration.coerceAtLeast(0))
+        c.history.record(item.mediaId, item.title(), player.currentPosition, player.duration.coerceAtLeast(0))
         val items = (0 until player.mediaItemCount).map {
             val mi = player.getMediaItemAt(it)
             QueueItem(mi.mediaId, mi.mediaMetadata.title?.toString().orEmpty())
@@ -175,7 +176,10 @@ class PlaybackService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             handler.removeCallbacks(saveTick)
-            if (isPlaying) handler.postDelayed(saveTick, SAVE_INTERVAL_MS) else saveCurrentPosition()
+            if (isPlaying) {
+                player.currentMediaItem?.let { container.history.started(it.mediaId, it.title()) }
+                handler.postDelayed(saveTick, SAVE_INTERVAL_MS)
+            } else saveCurrentPosition()
             if (!isPlaying && sleepTimer.endsAt.value == null && sleepEndOfTrack &&
                 player.playbackState != Player.STATE_BUFFERING
             ) {
@@ -195,10 +199,13 @@ class PlaybackService : MediaSessionService() {
             // Compare by file, not by index: opening another single file keeps index 0.
             if (oldItem.mediaId == newPosition.mediaItem?.mediaId) return
             val positions = container.positions
+            val history = container.history
             if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
                 positions.clear(oldItem.mediaId) // finished
+                history.ended(oldItem.mediaId, oldItem.title())
             } else {
                 positions.save(oldItem.mediaId, oldPosition.positionMs, 0)
+                history.record(oldItem.mediaId, oldItem.title(), oldPosition.positionMs, 0)
             }
         }
 
@@ -216,7 +223,10 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) {
-                player.currentMediaItem?.let { container.positions.clear(it.mediaId) }
+                player.currentMediaItem?.let {
+                    container.positions.clear(it.mediaId)
+                    container.history.ended(it.mediaId, it.title())
+                }
             }
         }
     }
@@ -273,6 +283,8 @@ class PlaybackService : MediaSessionService() {
     private fun seekBy(deltaMs: Long) {
         player.seekTo(SeekSteps.target(player.currentPosition, deltaMs, player.duration.coerceAtLeast(0)))
     }
+
+    private fun MediaItem.title(): String = mediaMetadata.title?.toString().orEmpty()
 
     companion object {
         private const val SAVE_INTERVAL_MS = 15_000L
