@@ -10,6 +10,7 @@ import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.LastSession
 import com.sanddogfx.sdsound.core.Episode
 import com.sanddogfx.sdsound.core.LibraryFolder
+import com.sanddogfx.sdsound.core.NewEpisode
 import com.sanddogfx.sdsound.core.Podcast
 import com.sanddogfx.sdsound.core.QueueItem
 import com.sanddogfx.sdsound.core.Settings
@@ -21,6 +22,7 @@ import com.sanddogfx.sdsound.ui.BacklightPanel
 import com.sanddogfx.sdsound.ui.BookmarksScreen
 import com.sanddogfx.sdsound.ui.LibraryScreen
 import com.sanddogfx.sdsound.ui.PlayerScreen
+import com.sanddogfx.sdsound.ui.PodcastMenu
 import com.sanddogfx.sdsound.ui.PodcastsScreen
 import com.sanddogfx.sdsound.ui.SdTheme
 import com.sanddogfx.sdsound.ui.SettingsScreen
@@ -90,7 +92,15 @@ class ScreenshotTest {
     )
     private val topState = PodcastsUiState(section = PodcastSection.TOP, country = "PL", genreId = 1318, list = PodcastListState(top))
     private val subsState = PodcastsUiState(section = PodcastSection.SUBSCRIPTIONS)
-    private val detailState = PodcastsUiState(detail = PodcastDetailState(top[0], episodes, loading = false))
+    private val detailState = PodcastsUiState(detail = PodcastDetailState(top[0], episodes, loading = false, newSince = 1_699_000_000_000L))
+    private val subs = top.mapIndexed { i, p -> p.copy(feedUrl = "https://x.test/feed$i") }
+    private val newItems = listOf(
+        NewEpisode(subs[0], episodes[0]),
+        NewEpisode(subs[0], episodes[1]),
+        NewEpisode(subs[3], Episode("d", "Лекция 5: Московская Русь", "https://x.test/h5.mp3", 3_100_000, 1_699_900_000_000L)),
+    )
+    private val newState = PodcastsUiState(section = PodcastSection.NEW, newItems = newItems)
+    private val subsFullState = PodcastsUiState(section = PodcastSection.SUBSCRIPTIONS, newItems = newItems)
 
     private fun shot(name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1, content: @Composable () -> Unit) {
         compose.setContent { SdTheme(dark, hue, saturation, brightness) { content() } }
@@ -142,12 +152,26 @@ class ScreenshotTest {
     @Test fun podcasts_top_light() = shot("12_podcasts_top", false) { podcastsScreen(topState) }
     @Test fun podcasts_detail_dark() = shot("13_podcast_detail", true) { podcastsScreen(detailState) }
     @Test fun podcasts_detail_light() = shot("13_podcast_detail", false) { podcastsScreen(detailState) }
+    @Test fun podcasts_menu_country_light() = shot("15_podcasts_menu_country", false) { podcastsScreen(topState, menu = PodcastMenu.COUNTRY) }
+    @Test fun podcasts_menu_topic_dark() = shot("16_podcasts_menu_topic", true) { podcastsScreen(topState, menu = PodcastMenu.TOPIC) }
+    @Test fun podcasts_new_dark() = shot("17_podcasts_new", true) { podcastsScreen(newState, subscriptions = subs) }
+    @Test fun podcasts_new_light() = shot("17_podcasts_new", false) { podcastsScreen(newState, subscriptions = subs) }
+    @Test fun podcasts_subs_badges_light() = shot("18_podcasts_subs", false) { podcastsScreen(subsFullState, subscriptions = subs) }
+    @Config(qualifiers = "pl-w411dp-h891dp-xxhdpi")
+    @Test fun podcasts_new_pl() = shot("19_podcasts_new_pl", false) { podcastsScreen(newState, subscriptions = subs) }
+    @Config(qualifiers = "be-w411dp-h891dp-xxhdpi")
+    @Test fun podcasts_new_be() = shot("19_podcasts_new_be", true) { podcastsScreen(newState, subscriptions = subs) }
     @Test fun podcasts_subs_empty_light() = shot("14_podcasts_subs_empty", false) { podcastsScreen(subsState) }
 
-    @Composable private fun podcastsScreen(state: PodcastsUiState) = AppScaffold(Tab.PODCASTS, player) {
+    @Composable private fun podcastsScreen(
+        state: PodcastsUiState,
+        subscriptions: List<Podcast> = emptyList(),
+        menu: PodcastMenu? = null,
+    ) = AppScaffold(Tab.PODCASTS, player, podcastsBadge = state.newItems.isNotEmpty()) {
         PodcastsScreen(
             state,
-            subscriptions = emptyList(),
+            initialMenu = menu,
+            subscriptions = subscriptions,
             downloads = mapOf(
                 "https://x.test/811.mp3" to EpisodeDownload.Done,
                 "https://x.test/810.mp3" to EpisodeDownload.Active(37),

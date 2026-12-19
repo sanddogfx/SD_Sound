@@ -25,7 +25,9 @@ import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.LastSession
 import com.sanddogfx.sdsound.core.Episode
 import com.sanddogfx.sdsound.core.LibraryFolder
+import com.sanddogfx.sdsound.core.NewEpisode
 import com.sanddogfx.sdsound.core.Podcast
+import com.sanddogfx.sdsound.core.PodcastUpdates
 import com.sanddogfx.sdsound.core.PodcastCountries
 import com.sanddogfx.sdsound.core.PlaybackSpeeds
 import com.sanddogfx.sdsound.core.QueueItem
@@ -51,6 +53,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -82,7 +88,7 @@ data class LibraryUiState(
     val lastSession: LastSession? = null,
 )
 
-enum class PodcastSection { SUBSCRIPTIONS, TOP }
+enum class PodcastSection { SUBSCRIPTIONS, NEW, TOP }
 
 data class PodcastListState(
     val items: List<Podcast> = emptyList(),
@@ -95,6 +101,8 @@ data class PodcastDetailState(
     val episodes: List<Episode> = emptyList(),
     val loading: Boolean = true,
     val error: Boolean = false,
+    /** Episodes published after this moment are marked "new" (Long.MAX_VALUE: none). */
+    val newSince: Long = Long.MAX_VALUE,
 )
 
 data class PodcastsUiState(
@@ -107,6 +115,11 @@ data class PodcastsUiState(
     val searched: String? = null,
     val list: PodcastListState = PodcastListState(),
     val detail: PodcastDetailState? = null,
+    /** New episodes of subscribed podcasts, newest first; filled by a check when the app opens. */
+    val newItems: List<NewEpisode> = emptyList(),
+    val checking: Boolean = false,
+    /** Epoch millis of the last finished check, 0 = never. */
+    val checkedAt: Long = 0,
 ) {
     val canGoBack: Boolean get() = detail != null || searched != null
 }
@@ -181,6 +194,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     private var listJob: Job? = null
     private var detailJob: Job? = null
+    private var updatesJob: Job? = null
     private var pollJob: Job? = null
 
     private val playerListener = object : Player.Listener {
@@ -207,6 +221,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Nothing subscribed yet: open on the charts, that is where people look for something new.
         if (c.podcasts.subscriptions.value.isEmpty()) {
             _podcasts.update { it.copy(section = PodcastSection.TOP) }
+        } else {
+            refreshUpdates()
         }
 
         viewModelScope.launch {
@@ -406,6 +422,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setPodcastSection(section: PodcastSection) {
         _podcasts.update { it.copy(section = section) }
+        // The check runs when the app opens; coming back after a while repeats it (one request per subscription, no background work).
+        if (section == PodcastSection.NEW && System.currentTimeMillis() - _podcasts.value.checkedAt > RECHECK_MS) refreshUpdates()
+    }
+
+    /** Looks for episodes published after the last seen one in every subscription. Network only while this runs. */
+    fun refreshUpdates() {
+        val subs = c.podcasts.subscriptions.value.filter { it.feedUrl != null }
+        if (subs.isEmpty()) {
+            _podcasts.update { it.copy(newItems = emptyList(), checking = false) }
+            return
+        }
+        updatesJob?.cancel()
+        _podcasts.update { it.copy(checking = true) }
+        updatesJob = viewModelScope.launch {
+            val limit = Semaphore(4)
+            val seen = c.podcasts.seen.value
+            val found = subs.map { podcast ->
+                async {
+                    limit.withPermit {
+                        val feedUrl = podcast.feedUrl!!
+                        val feed = runCatching { podcastClient.feed(feedUrl) }.getOrNull()
+                        feed?.let {
+                            val last = seen[feedUrl]
+                            if (last == null) {
+                                // Subscribed before updates existed: start counting from now, do not flood with the whole archive.
+                                c.podcasts.markSeen(feedUrl, PodcastUpdates.newest(it.episodes))
+                                podcast to emptyList()
+                            } else podcast to PodcastUpdates.newer(it.episodes, last)
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull()
+            val stillSubscribed = c.podcasts.subscriptions.value.mapNotNull { it.feedUrl }.toSet()
+            val items = PodcastUpdates.merge(found.filter { it.first.feedUrl in stillSubscribed })
+            _podcasts.update { it.copy(newItems = items, checking = false, checkedAt = System.currentTimeMillis()) }
+        }
+    }
+
+    /** "Mark all as seen" in the New episodes section. */
+    fun markAllSeen() {
+        _podcasts.value.newItems.groupBy { it.podcast.feedUrl }.forEach { (feed, items) ->
+            if (feed != null) c.podcasts.markSeen(feed, PodcastUpdates.newest(items.map { it.episode }))
+        }
+        _podcasts.update { it.copy(newItems = emptyList()) }
     }
 
     fun setPodcastCountry(code: String) {
@@ -470,11 +530,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (d.podcast.id != podcast.id || d.podcast.title != podcast.title) return@update st
                 result.fold(
                     { (full, feed) ->
-                        st.copy(detail = d.copy(
-                            podcast = full.copy(author = full.author.ifBlank { feed.author }),
-                            episodes = feed.episodes,
-                            loading = false,
-                        ))
+                        val feedUrl = full.feedUrl
+                        val subscribed = feedUrl != null && c.podcasts.isSubscribed(feedUrl)
+                        val since = if (subscribed) c.podcasts.seen.value[feedUrl] ?: Long.MAX_VALUE else Long.MAX_VALUE
+                        // Opening a subscribed podcast means its new episodes have been seen.
+                        if (subscribed) c.podcasts.markSeen(feedUrl!!, PodcastUpdates.newest(feed.episodes))
+                        st.copy(
+                            detail = d.copy(
+                                podcast = full.copy(author = full.author.ifBlank { feed.author }),
+                                episodes = feed.episodes,
+                                loading = false,
+                                newSince = since,
+                            ),
+                            newItems = if (subscribed) st.newItems.filterNot { it.podcast.feedUrl == feedUrl } else st.newItems,
+                        )
                     },
                     { st.copy(detail = d.copy(loading = false, error = true)) },
                 )
@@ -500,7 +569,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleSubscription(podcast: Podcast) {
         val feed = podcast.feedUrl ?: return
-        if (c.podcasts.isSubscribed(feed)) c.podcasts.unsubscribe(feed) else c.podcasts.subscribe(podcast)
+        if (c.podcasts.isSubscribed(feed)) {
+            c.podcasts.unsubscribe(feed)
+            _podcasts.update { st -> st.copy(newItems = st.newItems.filterNot { it.podcast.feedUrl == feed }) }
+        } else {
+            c.podcasts.subscribe(podcast, System.currentTimeMillis())
+        }
     }
 
     fun playEpisode(episode: Episode) {
@@ -626,6 +700,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        private const val RECHECK_MS = 30 * 60 * 1000L
         fun applyNightMode(mode: ThemeMode) {
             AppCompatDelegate.setDefaultNightMode(
                 when (mode) {

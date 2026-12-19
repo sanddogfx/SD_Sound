@@ -29,6 +29,13 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Podcasts
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -50,12 +57,13 @@ import com.sanddogfx.sdsound.PlayerUiState
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.TimeFormat
 
-enum class Tab(val label: Int) {
-    LIBRARY(R.string.tab_library),
-    PODCASTS(R.string.tab_podcasts),
-    PLAYER(R.string.tab_player),
-    BOOKMARKS(R.string.tab_bookmarks),
-    SETTINGS(R.string.tab_settings),
+/** Line icons in one colour; the label is only shown under the active tab. */
+enum class Tab(val label: Int, val icon: ImageVector) {
+    LIBRARY(R.string.tab_library, Icons.Outlined.LibraryMusic),
+    PODCASTS(R.string.tab_podcasts, Icons.Outlined.Podcasts),
+    PLAYER(R.string.tab_player, Icons.Outlined.PlayCircle),
+    BOOKMARKS(R.string.tab_bookmarks, Icons.Outlined.Bookmarks),
+    SETTINGS(R.string.tab_settings, Icons.Outlined.Settings),
 }
 
 @Composable
@@ -65,6 +73,8 @@ fun AppScaffold(
     onTab: (Tab) -> Unit = {},
     onTogglePlay: () -> Unit = {},
     onBacklight: () -> Unit = {},
+    /** A dot on the podcasts icon: there are new episodes. */
+    podcastsBadge: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val p = palette
@@ -77,7 +87,7 @@ fun AppScaffold(
                 if (player.hasMedia && tab != Tab.PLAYER) MiniPlayer(player, onOpen = { onTab(Tab.PLAYER) }, onTogglePlay)
                 InkDivider()
                 Row(Modifier.fillMaxWidth()) {
-                    Tab.entries.forEach { t -> NavItem(stringResource(t.label), t == tab, Modifier.weight(1f)) { onTab(t) } }
+                    Tab.entries.forEach { t -> NavItem(t, t == tab, t == Tab.PODCASTS && podcastsBadge, Modifier.weight(1f)) { onTab(t) } }
                 }
             }
         },
@@ -113,26 +123,42 @@ private fun HeaderBar(night: Boolean, onBacklight: () -> Unit) {
 }
 
 @Composable
-private fun NavItem(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun NavItem(tab: Tab, selected: Boolean, badge: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val p = palette
-    Box(
-        modifier.heightIn(min = 56.dp).clickable(role = Role.Tab, onClick = onClick).semantics { this.selected = selected },
-        contentAlignment = Alignment.Center,
+    val label = stringResource(tab.label)
+    Column(
+        modifier.heightIn(min = 56.dp)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected; contentDescription = label }
+            .padding(top = 8.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            label,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = p.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.drawBehind {
-                if (selected) {
-                    val y = size.height + 5.dp.toPx()
-                    drawLine(p.ink, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
-                }
-            },
-        )
+        Box {
+            Icon(tab.icon, null, tint = p.ink, modifier = Modifier.size(if (selected) 26.dp else 24.dp))
+            if (badge) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(end = 0.dp).size(9.dp).clip(CircleShape)
+                        .background(p.paper).padding(1.5.dp).clip(CircleShape).background(p.ink),
+                )
+            }
+        }
+        // The label slot has a fixed height so the icons do not jump between tabs.
+        Box(Modifier.height(16.dp), contentAlignment = Alignment.Center) {
+            if (selected) {
+                Text(
+                    label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.drawBehind {
+                        val y = size.height + 1.dp.toPx()
+                        drawLine(p.ink, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx())
+                    },
+                )
+            }
+        }
     }
 }
 

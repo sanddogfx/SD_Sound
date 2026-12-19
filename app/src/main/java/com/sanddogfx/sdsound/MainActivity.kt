@@ -137,6 +137,7 @@ class MainActivity : AppCompatActivity() {
             onTab = { tab = it },
             onTogglePlay = vm::togglePlay,
             onBacklight = { showBacklight = true },
+            podcastsBadge = podcasts.newItems.isNotEmpty(),
         ) {
             when (tab) {
                 Tab.LIBRARY -> LibraryScreen(
@@ -162,6 +163,8 @@ class MainActivity : AppCompatActivity() {
                     currentMediaId = player.mediaId,
                     actions = PodcastActions(
                         onSection = vm::setPodcastSection,
+                        onRefreshNew = vm::refreshUpdates,
+                        onMarkAllSeen = vm::markAllSeen,
                         onCountry = vm::setPodcastCountry,
                         onGenre = vm::setPodcastGenre,
                         onQuery = vm::setPodcastQuery,

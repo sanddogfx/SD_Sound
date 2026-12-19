@@ -87,10 +87,10 @@ class PodcastTest {
     @Test fun store() {
         val kv = InMemoryKeyValueStore()
         val s = PodcastStore(kv)
-        s.subscribe(Podcast(1, "f2", "B"))
-        s.subscribe(Podcast(2, "f1", "A"))
-        s.subscribe(Podcast(2, "f1", "A"))
-        s.subscribe(Podcast(3, null, "no feed"))
+        s.subscribe(Podcast(1, "f2", "B"), 0)
+        s.subscribe(Podcast(2, "f1", "A"), 0)
+        s.subscribe(Podcast(2, "f1", "A"), 0)
+        s.subscribe(Podcast(3, null, "no feed"), 0)
         assertEquals(listOf("A", "B"), s.subscriptions.value.map { it.title })
         s.addPending("u", 9)
         s.finishDownload("u", "file:///x")
@@ -99,5 +99,39 @@ class PodcastTest {
         assertTrue(again.pending.value.isEmpty())
         again.unsubscribe("f1")
         assertEquals(listOf("B"), again.subscriptions.value.map { it.title })
+    }
+}
+
+class PodcastUpdatesTest {
+    private fun ep(id: String, t: Long) = Episode(id, id, "https://x.test/$id.mp3", publishedAt = t)
+
+    @Test fun newerKeepsOnlyUnseenNewestFirst() {
+        val eps = listOf(ep("a", 100), ep("b", 300), ep("c", 200), ep("nodate", 0))
+        assertEquals(listOf("b", "c"), PodcastUpdates.newer(eps, 100).map { it.guid })
+        assertTrue(PodcastUpdates.newer(eps, 300).isEmpty())
+        assertEquals(300, PodcastUpdates.newest(eps))
+        assertEquals(0, PodcastUpdates.newest(emptyList()))
+    }
+
+    @Test fun mergeAndCounts() {
+        val p1 = Podcast(1, "f1", "One")
+        val p2 = Podcast(2, "f2", "Two")
+        val m = PodcastUpdates.merge(listOf(p1 to listOf(ep("a", 10), ep("b", 30)), p2 to listOf(ep("c", 20))))
+        assertEquals(listOf("b", "c", "a"), m.map { it.episode.guid })
+        assertEquals(mapOf("f1" to 2, "f2" to 1), PodcastUpdates.counts(m))
+        assertEquals(2, PodcastUpdates.merge(listOf(p1 to listOf(ep("a", 1), ep("b", 2), ep("c", 3))), limit = 2).size)
+    }
+
+    @Test fun seenStore() {
+        val kv = InMemoryKeyValueStore()
+        val s = PodcastStore(kv)
+        s.subscribe(Podcast(1, "f1", "One"), now = 500)
+        assertEquals(500L, s.seen.value["f1"])
+        s.markSeen("f1", 400)
+        assertEquals(500L, s.seen.value["f1"])
+        s.markSeen("f1", 900)
+        assertEquals(900L, PodcastStore(kv).seen.value["f1"])
+        s.unsubscribe("f1")
+        assertNull(s.seen.value["f1"])
     }
 }

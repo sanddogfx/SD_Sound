@@ -115,4 +115,14 @@
     <string name="genre_fiction">Fikcja</string>
     <string name="genre_history">Historia</string>
     <string name="genre_true_crime">Kryminał</string>
+    <string name="podcasts_new">Nowe odcinki</string>
+    <string name="podcasts_country">Kraj</string>
+    <string name="podcasts_topic">Temat</string>
+    <string name="podcasts_refresh">Odśwież</string>
+    <string name="podcasts_checking">Sprawdzam…</string>
+    <string name="podcasts_mark_all_seen">Oznacz wszystkie</string>
+    <string name="podcasts_new_empty">Brak nowych odcinków</string>
+    <string name="podcasts_new_empty_hint">Tutaj pojawią się nowe odcinki z Twoich subskrypcji. Sprawdzamy je przy otwarciu aplikacji.</string>
+    <string name="new_badge">nowe</string>
+    <string name="new_badge_count">nowe: %d</string>
 </resources>

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +23,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Podcasts
@@ -34,7 +36,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +67,7 @@ import com.sanddogfx.sdsound.core.Episode
 import com.sanddogfx.sdsound.core.Podcast
 import com.sanddogfx.sdsound.core.PodcastCountries
 import com.sanddogfx.sdsound.core.PodcastGenre
+import com.sanddogfx.sdsound.core.PodcastUpdates
 import com.sanddogfx.sdsound.core.TimeFormat
 import java.text.DateFormat
 import java.util.Date
@@ -70,6 +76,8 @@ import java.util.Locale
 /** Callbacks of the podcasts tab; defaults make previews and screenshots easy. */
 data class PodcastActions(
     val onSection: (PodcastSection) -> Unit = {},
+    val onRefreshNew: () -> Unit = {},
+    val onMarkAllSeen: () -> Unit = {},
     val onCountry: (String) -> Unit = {},
     val onGenre: (Int?) -> Unit = {},
     val onQuery: (String) -> Unit = {},
@@ -92,21 +100,34 @@ fun PodcastsScreen(
     downloads: Map<String, EpisodeDownload>,
     currentMediaId: String?,
     actions: PodcastActions = PodcastActions(),
+    /** Which drop-down starts open (previews and screenshots). */
+    initialMenu: PodcastMenu? = null,
 ) {
     val detail = state.detail
     if (detail != null) {
         val subscribed = subscriptions.any { it.feedUrl != null && it.feedUrl == detail.podcast.feedUrl }
         PodcastDetail(detail, subscribed, downloads, currentMediaId, actions)
     } else {
-        PodcastHome(state, subscriptions, actions)
+        PodcastHome(state, subscriptions, downloads, currentMediaId, actions, initialMenu)
     }
 }
+
+enum class PodcastMenu { COUNTRY, TOPIC }
 
 // ---- Home: search, subscriptions, charts ----
 
 @Composable
-private fun PodcastHome(state: PodcastsUiState, subscriptions: List<Podcast>, a: PodcastActions) {
+private fun PodcastHome(
+    state: PodcastsUiState,
+    subscriptions: List<Podcast>,
+    downloads: Map<String, EpisodeDownload>,
+    currentMediaId: String?,
+    a: PodcastActions,
+    initialMenu: PodcastMenu?,
+) {
     val p = palette
+    var menu by remember { mutableStateOf(initialMenu) }
+    val newCounts = remember(state.newItems) { PodcastUpdates.counts(state.newItems) }
     val showingTop = state.searched == null && state.section == PodcastSection.TOP
     LaunchedEffect(showingTop, state.list.items.isEmpty()) {
         if (showingTop && state.list.items.isEmpty() && !state.list.loading && !state.list.error) a.onLoadTop()
@@ -131,6 +152,8 @@ private fun PodcastHome(state: PodcastsUiState, subscriptions: List<Podcast>, a:
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             SectionTab(stringResource(R.string.podcasts_subscriptions) + if (subscriptions.isNotEmpty()) " · ${subscriptions.size}" else "",
                 state.section == PodcastSection.SUBSCRIPTIONS) { a.onSection(PodcastSection.SUBSCRIPTIONS) }
+            SectionTab(stringResource(R.string.podcasts_new) + if (state.newItems.isNotEmpty()) " · ${state.newItems.size}" else "",
+                state.section == PodcastSection.NEW) { a.onSection(PodcastSection.NEW) }
             SectionTab(stringResource(R.string.podcasts_top), state.section == PodcastSection.TOP) { a.onSection(PodcastSection.TOP) }
         }
         InkDivider()
@@ -140,29 +163,39 @@ private fun PodcastHome(state: PodcastsUiState, subscriptions: List<Podcast>, a:
                 EmptyState(Icons.Outlined.Podcasts, stringResource(R.string.podcasts_subs_empty), stringResource(R.string.podcasts_subs_empty_hint))
             } else {
                 LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                    items(subscriptions, key = { it.feedUrl ?: it.title }) { PodcastRow(it, rank = null) { a.onOpenPodcast(it) } }
+                    items(subscriptions, key = { it.feedUrl ?: it.title }) {
+                        PodcastRow(it, rank = null, newCount = newCounts[it.feedUrl] ?: 0) { a.onOpenPodcast(it) }
+                    }
                 }
             }
             return@Column
         }
 
+        if (state.section == PodcastSection.NEW) {
+            NewEpisodes(state, subscriptions.isEmpty(), downloads, currentMediaId, a)
+            return@Column
+        }
+
         val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(PodcastCountries.codes) { cc ->
-                InkChip(countryName(cc, locale), cc == state.country) { a.onCountry(cc) }
+        val allLabel = stringResource(R.string.podcasts_all_categories)
+        val topicName = state.genreId?.let { id -> PodcastGenre.entries.firstOrNull { it.id == id } }?.let { stringResource(genreLabel(it)) } ?: allLabel
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PickerButton(stringResource(R.string.podcasts_country), countryName(state.country, locale), menu == PodcastMenu.COUNTRY, Modifier.weight(1f)) {
+                menu = if (menu == PodcastMenu.COUNTRY) null else PodcastMenu.COUNTRY
+            }
+            PickerButton(stringResource(R.string.podcasts_topic), topicName, menu == PodcastMenu.TOPIC, Modifier.weight(1f)) {
+                menu = if (menu == PodcastMenu.TOPIC) null else PodcastMenu.TOPIC
             }
         }
-        LazyRow(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item { InkChip(stringResource(R.string.podcasts_all_categories), state.genreId == null) { a.onGenre(null) } }
-            items(PodcastGenre.entries) { g ->
-                InkChip(stringResource(genreLabel(g)), state.genreId == g.id) { a.onGenre(g.id) }
-            }
+        when (menu) {
+            PodcastMenu.COUNTRY -> PickerList(
+                PodcastCountries.codes.map { Triple(it, countryName(it, locale), it == state.country) },
+            ) { menu = null; a.onCountry(it) }
+            PodcastMenu.TOPIC -> PickerList(
+                listOf(Triple("", allLabel, state.genreId == null)) +
+                    PodcastGenre.entries.map { Triple(it.id.toString(), stringResource(genreLabel(it)), state.genreId == it.id) },
+            ) { menu = null; a.onGenre(it.toIntOrNull()) }
+            null -> {}
         }
         InkDivider()
         PodcastList(state.list, ranked = true, a)
@@ -205,7 +238,7 @@ private fun SourceNote() {
 }
 
 @Composable
-private fun PodcastRow(podcast: Podcast, rank: Int?, onClick: () -> Unit) {
+private fun PodcastRow(podcast: Podcast, rank: Int?, newCount: Int = 0, onClick: () -> Unit) {
     val p = palette
     Column {
         Row(
@@ -220,8 +253,111 @@ private fun PodcastRow(podcast: Podcast, rank: Int?, onClick: () -> Unit) {
                 val sub = listOf(podcast.author, podcast.genre).filter { it.isNotBlank() }.joinToString(" · ")
                 if (sub.isNotEmpty()) Text(sub, fontSize = 14.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (newCount > 0) {
+                Spacer(Modifier.width(8.dp))
+                NewBadge(stringResource(R.string.new_badge_count, newCount))
+            }
         }
         InkDivider(Modifier.padding(horizontal = 20.dp))
+    }
+}
+
+/** Ink-filled label: the only accent in a two-colour design. */
+@Composable
+private fun NewBadge(text: String) {
+    val p = palette
+    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(p.ink).padding(horizontal = 8.dp, vertical = 3.dp)) {
+        Text(text, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.paper, maxLines = 1)
+    }
+}
+
+@Composable
+private fun NewEpisodes(
+    state: PodcastsUiState,
+    noSubscriptions: Boolean,
+    downloads: Map<String, EpisodeDownload>,
+    currentMediaId: String?,
+    a: PodcastActions,
+) {
+    val p = palette
+    if (noSubscriptions) {
+        EmptyState(Icons.Outlined.Podcasts, stringResource(R.string.podcasts_subs_empty), stringResource(R.string.podcasts_subs_empty_hint))
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InkButton(onClick = a.onRefreshNew, modifier = Modifier.weight(1f)) {
+            Text(stringResource(if (state.checking) R.string.podcasts_checking else R.string.podcasts_refresh), fontWeight = FontWeight.SemiBold, color = p.ink, maxLines = 1)
+        }
+        if (state.newItems.isNotEmpty()) {
+            InkButton(onClick = a.onMarkAllSeen, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.podcasts_mark_all_seen), fontWeight = FontWeight.SemiBold, color = p.ink, maxLines = 1)
+            }
+        }
+    }
+    InkDivider()
+    val dateFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    when {
+        state.newItems.isEmpty() && state.checking -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = p.ink, trackColor = p.paper, strokeWidth = 3.dp)
+        }
+        state.newItems.isEmpty() -> EmptyState(Icons.Outlined.Podcasts, stringResource(R.string.podcasts_new_empty), stringResource(R.string.podcasts_new_empty_hint))
+        else -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            items(state.newItems, key = { (it.podcast.feedUrl ?: "") + it.episode.guid + it.episode.audioUrl }) { item ->
+                EpisodeRow(
+                    item.episode, downloads[item.episode.audioUrl], item.episode.audioUrl == currentMediaId, dateFormat, a,
+                    isNew = true, podcastTitle = item.podcast.title, onOpenPodcast = { a.onOpenPodcast(item.podcast) },
+                )
+            }
+        }
+    }
+}
+
+/** One of the two filters: label and current value, opens a list below. */
+@Composable
+private fun PickerButton(label: String, value: String, open: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val p = palette
+    val shape = RoundedCornerShape(14.dp)
+    val fg = if (open) p.paper else p.ink
+    Row(
+        modifier.heightIn(min = 56.dp).clip(shape)
+            .then(if (open) Modifier.background(p.ink) else Modifier.border(1.5.dp, p.ink, shape))
+            .clickable(role = Role.DropdownList, onClick = onClick)
+            .padding(start = 14.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 12.sp, color = fg, maxLines = 1)
+            Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = fg)
+    }
+}
+
+/** Drop-down list drawn inside the page: thin ink frame, no shadow, no grey. Items are (key, text, selected). */
+@Composable
+private fun PickerList(options: List<Triple<String, String, Boolean>>, onPick: (String) -> Unit) {
+    val p = palette
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp).fillMaxWidth().clip(shape).border(1.5.dp, p.ink, shape)) {
+        LazyColumn(Modifier.heightIn(max = 288.dp)) {
+            itemsIndexed(options) { i, (key, text, selected) ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) { onPick(key) }
+                        .semantics { this.selected = selected }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text, Modifier.weight(1f), fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (selected) Icon(Icons.Outlined.Check, null, tint = p.ink)
+                }
+                if (i < options.lastIndex) InkDivider()
+            }
+        }
     }
 }
 
@@ -279,23 +415,6 @@ private fun SectionTab(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Two colours only: the chosen chip is filled with ink, the others are outlined. */
-@Composable
-private fun InkChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val p = palette
-    val shape = RoundedCornerShape(50)
-    Box(
-        Modifier.heightIn(min = 40.dp).clip(shape)
-            .then(if (selected) Modifier.background(p.ink) else Modifier.border(1.5.dp, p.ink, shape))
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (selected) p.paper else p.ink, maxLines = 1)
-    }
-}
-
 // ---- Detail: episodes ----
 
 @Composable
@@ -341,7 +460,7 @@ private fun PodcastDetail(
             }
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(detail.episodes, key = { it.guid + it.audioUrl }) { ep ->
-                    EpisodeRow(ep, downloads[ep.audioUrl], ep.audioUrl == currentMediaId, dateFormat, a)
+                    EpisodeRow(ep, downloads[ep.audioUrl], ep.audioUrl == currentMediaId, dateFormat, a, isNew = ep.publishedAt > detail.newSince)
                 }
             }
         }
@@ -349,7 +468,16 @@ private fun PodcastDetail(
 }
 
 @Composable
-private fun EpisodeRow(ep: Episode, download: EpisodeDownload?, current: Boolean, dateFormat: DateFormat, a: PodcastActions) {
+private fun EpisodeRow(
+    ep: Episode,
+    download: EpisodeDownload?,
+    current: Boolean,
+    dateFormat: DateFormat,
+    a: PodcastActions,
+    isNew: Boolean = false,
+    podcastTitle: String? = null,
+    onOpenPodcast: (() -> Unit)? = null,
+) {
     val p = palette
     Column {
         Row(
@@ -357,6 +485,18 @@ private fun EpisodeRow(ep: Episode, download: EpisodeDownload?, current: Boolean
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                if (podcastTitle != null) {
+                    Text(
+                        podcastTitle,
+                        Modifier.then(if (onOpenPodcast != null) Modifier.clickable(role = Role.Button, onClick = onOpenPodcast) else Modifier)
+                            .padding(vertical = 4.dp),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     ep.title,
                     fontSize = 16.sp,
@@ -370,7 +510,10 @@ private fun EpisodeRow(ep: Episode, download: EpisodeDownload?, current: Boolean
                     ep.durationMs.takeIf { it > 0 }?.let { TimeFormat.format(it) },
                     if (download == EpisodeDownload.Done) stringResource(R.string.episode_downloaded) else null,
                 ).joinToString(" · ")
-                if (meta.isNotEmpty()) Text(meta, fontSize = 13.sp, color = p.ink, style = tabular)
+                if (meta.isNotEmpty() || isNew) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (isNew) NewBadge(stringResource(R.string.new_badge))
+                    if (meta.isNotEmpty()) Text(meta, fontSize = 13.sp, color = p.ink, style = tabular)
+                }
             }
             when (download) {
                 null -> IconButton(onClick = { a.onDownload(ep) }) {
