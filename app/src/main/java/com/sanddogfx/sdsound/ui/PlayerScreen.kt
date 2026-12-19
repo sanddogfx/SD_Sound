@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -209,26 +208,26 @@ fun PlayerScreen(
                 )
             }
         }
-        // Previous file, add bookmark, queue, next file.
+        // Previous file, add bookmark, queue, next file: four equal icon-only buttons,
+        // so no label can wrap on narrow screens or in long languages.
         Row(
             Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            InkButton(onClick = onPrevious, modifier = Modifier.width(64.dp).heightIn(min = 52.dp)) {
-                Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previous), tint = p.ink)
+            val cell = Modifier.weight(1f).height(52.dp)
+            val icon = Modifier.size(26.dp)
+            val pad = PaddingValues(0.dp)
+            InkButton(onClick = onPrevious, modifier = cell, contentPadding = pad) {
+                Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previous), tint = p.ink, modifier = icon)
             }
-            InkButton(onClick = onAddBookmark, strong = true, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Icon(Icons.Outlined.BookmarkAdd, null, tint = p.ink, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.bookmark_short), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.ink)
+            InkButton(onClick = onAddBookmark, strong = true, modifier = cell, contentPadding = pad) {
+                Icon(Icons.Outlined.BookmarkAdd, stringResource(R.string.add_bookmark), tint = p.ink, modifier = icon)
             }
-            InkButton(onClick = onOpenQueue, modifier = Modifier.width(64.dp).heightIn(min = 52.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.queue_open), tint = p.ink)
+            InkButton(onClick = onOpenQueue, modifier = cell, contentPadding = pad) {
+                Icon(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.queue_open), tint = p.ink, modifier = icon)
             }
-            InkButton(
-                onClick = onNext,
-                modifier = Modifier.width(64.dp).heightIn(min = 52.dp),
-            ) {
-                Icon(Icons.Filled.SkipNext, stringResource(R.string.next), tint = p.ink)
+            InkButton(onClick = onNext, modifier = cell, contentPadding = pad) {
+                Icon(Icons.Filled.SkipNext, stringResource(R.string.next), tint = p.ink, modifier = icon)
             }
         }
     }
