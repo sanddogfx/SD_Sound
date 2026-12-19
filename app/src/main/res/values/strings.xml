@@ -120,4 +120,14 @@
     <string name="genre_fiction">Fiction</string>
     <string name="genre_history">History</string>
     <string name="genre_true_crime">True crime</string>
+    <string name="podcasts_new">New episodes</string>
+    <string name="podcasts_country">Country</string>
+    <string name="podcasts_topic">Topic</string>
+    <string name="podcasts_refresh">Refresh</string>
+    <string name="podcasts_checking">Checking…</string>
+    <string name="podcasts_mark_all_seen">Mark all seen</string>
+    <string name="podcasts_new_empty">No new episodes</string>
+    <string name="podcasts_new_empty_hint">New episodes of your subscriptions appear here. They are checked when the app opens.</string>
+    <string name="new_badge">new</string>
+    <string name="new_badge_count">new: %d</string>
 </resources>

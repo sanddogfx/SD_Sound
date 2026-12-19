@@ -29,15 +29,32 @@ class PodcastStore(private val store: KeyValueStore) {
     private val _pending = MutableStateFlow(load(KEY_PENDING, idsSerializer))
     val pending: StateFlow<Map<String, Long>> = _pending.asStateFlow()
 
+    /** feed URL -> publication time (epoch millis) of the newest episode the user has already seen. */
+    private val _seen = MutableStateFlow(load(KEY_SEEN, idsSerializer))
+    val seen: StateFlow<Map<String, Long>> = _seen.asStateFlow()
+
+    /** Marks everything published up to [upTo] as seen; never moves backwards. */
+    fun markSeen(feedUrl: String, upTo: Long) {
+        if (upTo <= (_seen.value[feedUrl] ?: Long.MIN_VALUE)) return
+        _seen.value = _seen.value + (feedUrl to upTo)
+        store.putString(KEY_SEEN, Json.encodeToString(idsSerializer, _seen.value))
+    }
+
     fun isSubscribed(feedUrl: String) = _subscriptions.value.any { it.feedUrl == feedUrl }
 
-    fun subscribe(podcast: Podcast) {
+    fun subscribe(podcast: Podcast, now: Long) {
         val feed = podcast.feedUrl ?: return
         if (isSubscribed(feed)) return
         persistSubs((_subscriptions.value + podcast).sortedWith(compareBy(NaturalOrder) { it.title }))
+        // Only episodes published after subscribing count as new.
+        if (feed !in _seen.value) markSeen(feed, now)
     }
 
-    fun unsubscribe(feedUrl: String) = persistSubs(_subscriptions.value.filterNot { it.feedUrl == feedUrl })
+    fun unsubscribe(feedUrl: String) {
+        persistSubs(_subscriptions.value.filterNot { it.feedUrl == feedUrl })
+        _seen.value = _seen.value - feedUrl
+        store.putString(KEY_SEEN, Json.encodeToString(idsSerializer, _seen.value))
+    }
 
     fun localUri(audioUrl: String): String? = _downloaded.value[audioUrl]
 
@@ -76,6 +93,7 @@ class PodcastStore(private val store: KeyValueStore) {
         const val KEY_SUBS = "podcast_subscriptions"
         const val KEY_DOWNLOADED = "podcast_downloaded"
         const val KEY_PENDING = "podcast_pending"
+        const val KEY_SEEN = "podcast_seen"
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
