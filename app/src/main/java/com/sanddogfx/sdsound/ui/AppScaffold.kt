@@ -121,7 +121,7 @@ private fun NavItem(label: String, selected: Boolean, modifier: Modifier, onClic
     ) {
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = p.ink,
             maxLines = 1,
