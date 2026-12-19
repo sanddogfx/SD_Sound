@@ -143,6 +143,19 @@ class ScreenshotTest {
     @Config(qualifiers = "en-w411dp-h891dp-xxhdpi")
     @Test fun player_en() = shot("7_player_en", false) { playerScreen() }
 
+    // Narrow phone (320dp) in every language: the bottom button row must stay on one line.
+    @Config(qualifiers = "ru-w320dp-h640dp-xhdpi")
+    @Test fun player_narrow_ru() = shot("19_player_narrow_ru", false) { playerScreen() }
+
+    @Config(qualifiers = "be-w320dp-h640dp-xhdpi")
+    @Test fun player_narrow_be() = shot("19_player_narrow_be", true) { playerScreen() }
+
+    @Config(qualifiers = "pl-w320dp-h640dp-xhdpi")
+    @Test fun player_narrow_pl() = shot("19_player_narrow_pl", false) { playerScreen() }
+
+    @Config(qualifiers = "en-w320dp-h640dp-xhdpi")
+    @Test fun player_narrow_en() = shot("19_player_narrow_en", true) { playerScreen() }
+
     @Test fun player_warm_light() = shot("8_player_warm", false, tinted.hue, tinted.saturation) { playerScreen() }
     @Test fun player_warm_dark() = shot("8_player_warm", true, tinted.hue, tinted.saturation) { playerScreen() }
     @Test fun player_dimmed_light() = shot("11_player_dim40", false, tinted.hue, tinted.saturation, 40) { playerScreen() }
