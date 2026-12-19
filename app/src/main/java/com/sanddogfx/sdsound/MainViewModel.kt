@@ -315,11 +315,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ctrl = controller ?: return
         if (items.isEmpty()) return
         val i = index.coerceIn(0, items.lastIndex)
+        rememberCurrentPosition(ctrl)
         val start = positionMs ?: c.positions.get(items[i].uri)
         ctrl.setMediaItems(items.map(::mediaItem), i, start)
         ctrl.prepare()
         ctrl.play()
         c.positions.saveSession(LastSession(items, i))
+    }
+
+    /** Saves where the user is in the file that plays now, before something else replaces it. */
+    private fun rememberCurrentPosition(ctrl: MediaController) {
+        val item = ctrl.currentMediaItem ?: return
+        if (ctrl.playerError != null || ctrl.playbackState == Player.STATE_IDLE) return
+        c.positions.save(item.mediaId, ctrl.currentPosition, ctrl.duration.coerceAtLeast(0))
     }
 
     fun playFromFolder(entries: List<DocEntry>, start: DocEntry) {
