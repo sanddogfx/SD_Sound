@@ -1,7 +1,9 @@
 package com.sanddogfx.sdsound.ui
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +49,7 @@ import com.sanddogfx.sdsound.LibraryUiState
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.AudioFiles
 import com.sanddogfx.sdsound.core.LibraryFolder
+import com.sanddogfx.sdsound.core.QueueMode
 import com.sanddogfx.sdsound.library.DocEntry
 
 @Composable
@@ -56,6 +63,8 @@ fun LibraryScreen(
     onOpenEntry: (DocEntry) -> Unit = {},
     onUp: () -> Unit = {},
     onContinue: () -> Unit = {},
+    /** Long press on a file: play it next or add it to the end of the queue. */
+    onQueueFile: (DocEntry, QueueMode) -> Unit = { _, _ -> },
 ) {
     val p = palette
     Column(Modifier.fillMaxSize()) {
@@ -112,6 +121,7 @@ fun LibraryScreen(
                         title = if (e.isFolder) e.name else AudioFiles.displayTitle(e.name),
                         bold = playing || e.isFolder,
                         onClick = { onOpenEntry(e) },
+                        onQueue = if (e.isFolder) null else { mode -> onQueueFile(e, mode) },
                     )
                 }
             }
@@ -186,6 +196,7 @@ fun LibraryScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibraryRow(
     icon: @Composable () -> Unit,
@@ -193,11 +204,20 @@ private fun LibraryRow(
     bold: Boolean,
     onClick: () -> Unit,
     trailing: @Composable () -> Unit = {},
+    /** When set, a long press opens the queue menu. */
+    onQueue: ((QueueMode) -> Unit)? = null,
 ) {
     val p = palette
+    var menu by remember { mutableStateOf(false) }
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onQueue?.let { { menu = true } },
+                    onLongClickLabel = onQueue?.let { stringResource(R.string.add_to_queue) },
+                )
+                .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon()
@@ -212,6 +232,7 @@ private fun LibraryRow(
                 overflow = TextOverflow.Ellipsis,
             )
             trailing()
+            if (onQueue != null) QueueMenu(menu, onDismiss = { menu = false }, onAdd = onQueue)
         }
         InkDivider(Modifier.padding(horizontal = 20.dp))
     }

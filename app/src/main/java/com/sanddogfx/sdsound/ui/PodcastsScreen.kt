@@ -2,7 +2,9 @@ package com.sanddogfx.sdsound.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +70,7 @@ import com.sanddogfx.sdsound.core.Podcast
 import com.sanddogfx.sdsound.core.PodcastCountries
 import com.sanddogfx.sdsound.core.PodcastGenre
 import com.sanddogfx.sdsound.core.PodcastUpdates
+import com.sanddogfx.sdsound.core.QueueMode
 import com.sanddogfx.sdsound.core.TimeFormat
 import java.text.DateFormat
 import java.util.Date
@@ -91,6 +94,8 @@ data class PodcastActions(
     val onPlay: (Episode) -> Unit = {},
     val onDownload: (Episode) -> Unit = {},
     val onRemoveDownload: (Episode) -> Unit = {},
+    /** Long press on an episode: play it next or add it to the end of the queue. */
+    val onQueue: (Episode, QueueMode) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -467,6 +472,7 @@ private fun PodcastDetail(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EpisodeRow(
     ep: Episode,
@@ -479,9 +485,16 @@ private fun EpisodeRow(
     onOpenPodcast: (() -> Unit)? = null,
 ) {
     val p = palette
+    var menu by remember { mutableStateOf(false) }
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable { a.onPlay(ep) }.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth()
+                .combinedClickable(
+                    onClick = { a.onPlay(ep) },
+                    onLongClick = { menu = true },
+                    onLongClickLabel = stringResource(R.string.add_to_queue),
+                )
+                .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
@@ -529,6 +542,7 @@ private fun EpisodeRow(
                     Icon(Icons.Outlined.Delete, stringResource(R.string.delete_download), tint = p.ink)
                 }
             }
+            QueueMenu(menu, onDismiss = { menu = false }) { mode -> a.onQueue(ep, mode) }
         }
         InkDivider(Modifier.padding(horizontal = 20.dp))
     }
