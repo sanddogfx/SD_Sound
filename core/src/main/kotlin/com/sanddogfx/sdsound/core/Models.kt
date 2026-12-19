@@ -39,6 +39,9 @@ data class LastSession(
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** How the bottom tabs look: icons with the active tab's label, icons only, or words only. */
+enum class NavStyle { ICONS_LABEL, ICONS, TEXT }
+
 /** A saved backlight setting. brightness -1 means "as in the system". */
 @Serializable
 data class InkPreset(

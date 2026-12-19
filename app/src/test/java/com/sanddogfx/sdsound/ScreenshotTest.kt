@@ -15,6 +15,7 @@ import com.sanddogfx.sdsound.core.Podcast
 import com.sanddogfx.sdsound.core.QueueItem
 import com.sanddogfx.sdsound.core.Settings
 import com.sanddogfx.sdsound.core.ThemeMode
+import com.sanddogfx.sdsound.core.NavStyle
 import com.sanddogfx.sdsound.library.DocEntry
 import com.sanddogfx.sdsound.ui.AppScaffold
 import com.sanddogfx.sdsound.ui.BacklightActions
@@ -195,4 +196,20 @@ class ScreenshotTest {
     @Composable private fun settingsScreen() = AppScaffold(Tab.SETTINGS, player) {
         SettingsScreen(Settings(theme = ThemeMode.SYSTEM), UpdateState.UpToDate, "0.1.1")
     }
+
+    // Bottom bar styles: icons with label, icons only, text only; plus narrow screen and big system font.
+    @Composable private fun navShot(style: NavStyle, tab: Tab = Tab.LIBRARY) = AppScaffold(tab, player, navStyle = style, podcastsBadge = true) {
+        LibraryScreen(library, currentMediaId = null)
+    }
+    @Test fun nav_icons_light() = shot("20_nav_icons", false) { navShot(NavStyle.ICONS) }
+    @Test fun nav_icons_dark() = shot("20_nav_icons", true) { navShot(NavStyle.ICONS) }
+    @Test fun nav_text_light() = shot("21_nav_text", false) { navShot(NavStyle.TEXT) }
+    @Test fun nav_text_dark() = shot("21_nav_text", true) { navShot(NavStyle.TEXT) }
+
+    @Config(qualifiers = "pl-w360dp-h780dp-xxhdpi")
+    @Test fun nav_text_pl_narrow() = shot("22_nav_text_pl_narrow", false) { navShot(NavStyle.TEXT, Tab.PLAYER) }
+
+    @Config(qualifiers = "ru-w360dp-h780dp-xxhdpi", fontScale = 1.3f)
+    @Test fun nav_label_bigfont() = shot("23_nav_label_bigfont", false) { navShot(NavStyle.ICONS_LABEL) }
+
 }

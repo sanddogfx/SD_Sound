@@ -638,6 +638,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setAutoUpdate(enabled: Boolean) = c.settings.update { it.copy(autoUpdateCheck = enabled) }
+    fun setNavStyle(style: com.sanddogfx.sdsound.core.NavStyle) = c.settings.update { it.copy(navStyle = style) }
 
     // ---- Backlight ----
 
