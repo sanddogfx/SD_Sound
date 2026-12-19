@@ -24,6 +24,7 @@ import com.sanddogfx.sdsound.core.Bookmark
 import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.LastSession
 import com.sanddogfx.sdsound.core.Episode
+import com.sanddogfx.sdsound.core.HistoryEntry
 import com.sanddogfx.sdsound.core.LibraryFolder
 import com.sanddogfx.sdsound.core.NewEpisode
 import com.sanddogfx.sdsound.core.Podcast
@@ -153,6 +154,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val settings = c.settings.settings
     val bookmarks = c.bookmarks.bookmarks
     val subscriptions = c.podcasts.subscriptions
+
+    /** Listening history by uri: where the user is in each file or episode and whether it is finished. */
+    val history = c.history.entries
 
     private var controller: MediaController? = null
     private val controllerFuture: ListenableFuture<MediaController>
@@ -683,9 +687,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun playEpisode(episode: Episode) {
+    fun playEpisode(episode: Episode, podcastTitle: String = "") {
+        // The podcast name and length are known here, not in the player: note them for "Recent".
+        c.history.started(episode.audioUrl, episode.title, podcastTitle, episode.durationMs)
         playQueue(listOf(QueueItem(episode.audioUrl, episode.title)), 0)
     }
+
+    // ---- Recent / listened ----
+
+    /** Continues an item from "Recent". A finished one starts over. Inside the last queue it keeps that queue. */
+    fun openRecent(entry: HistoryEntry) {
+        val ctrl = controller ?: return
+        if (entry.finished) c.positions.clear(entry.uri)
+        if (ctrl.currentMediaItem?.mediaId == entry.uri) {
+            if (entry.finished) ctrl.seekTo(0)
+            if (ctrl.playbackState == Player.STATE_IDLE) ctrl.prepare()
+            ctrl.play()
+            return
+        }
+        val session = c.positions.lastSession()
+        val idx = session?.items?.indexOfFirst { it.uri == entry.uri } ?: -1
+        if (session != null && idx >= 0) playQueue(session.items, idx)
+        else playQueue(listOf(QueueItem(entry.uri, entry.title)), 0)
+    }
+
+    /** Long press: mark as listened or not. Either way the file starts from the beginning next time. */
+    fun setFinished(uri: String, title: String, finished: Boolean) {
+        c.history.setFinished(uri, title, finished)
+        if (controller?.currentMediaItem?.mediaId != uri) c.positions.clear(uri)
+    }
+
+    fun removeRecent(uri: String) = c.history.remove(uri)
 
     fun downloadEpisode(episode: Episode) {
         val url = episode.audioUrl

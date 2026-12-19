@@ -66,6 +66,10 @@ import com.sanddogfx.sdsound.PodcastSection
 import com.sanddogfx.sdsound.PodcastsUiState
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.Episode
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.sanddogfx.sdsound.core.HistoryEntry
+import com.sanddogfx.sdsound.core.ListenState
 import com.sanddogfx.sdsound.core.Podcast
 import com.sanddogfx.sdsound.core.PodcastCountries
 import com.sanddogfx.sdsound.core.PodcastGenre
@@ -91,12 +95,18 @@ data class PodcastActions(
     val onOpenPodcast: (Podcast) -> Unit = {},
     val onBack: () -> Unit = {},
     val onToggleSubscribe: (Podcast) -> Unit = {},
-    val onPlay: (Episode) -> Unit = {},
+    /** Episode and the name of its podcast. */
+    val onPlay: (Episode, String) -> Unit = { _, _ -> },
     val onDownload: (Episode) -> Unit = {},
     val onRemoveDownload: (Episode) -> Unit = {},
     /** Long press on an episode: play it next or add it to the end of the queue. */
     val onQueue: (Episode, QueueMode) -> Unit = { _, _ -> },
+    /** Long press: mark an episode as listened or not. */
+    val onSetFinished: (Episode, Boolean) -> Unit = { _, _ -> },
 )
+
+/** Listening history by audio URL, for the marks on episodes. */
+private val LocalHistory = staticCompositionLocalOf<Map<String, HistoryEntry>> { emptyMap() }
 
 @Composable
 fun PodcastsScreen(
@@ -107,7 +117,8 @@ fun PodcastsScreen(
     actions: PodcastActions = PodcastActions(),
     /** Which drop-down starts open (previews and screenshots). */
     initialMenu: PodcastMenu? = null,
-) {
+    history: Map<String, HistoryEntry> = emptyMap(),
+) = CompositionLocalProvider(LocalHistory provides history) {
     val detail = state.detail
     if (detail != null) {
         val subscribed = subscriptions.any { it.feedUrl != null && it.feedUrl == detail.podcast.feedUrl }
@@ -465,7 +476,10 @@ private fun PodcastDetail(
             }
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(detail.episodes, key = { it.guid + it.audioUrl }) { ep ->
-                    EpisodeRow(ep, downloads[ep.audioUrl], ep.audioUrl == currentMediaId, dateFormat, a, isNew = ep.publishedAt > detail.newSince)
+                    EpisodeRow(
+                        ep, downloads[ep.audioUrl], ep.audioUrl == currentMediaId, dateFormat, a,
+                        isNew = ep.publishedAt > detail.newSince, playTitle = podcast.title,
+                    )
                 }
             }
         }
@@ -483,14 +497,17 @@ private fun EpisodeRow(
     isNew: Boolean = false,
     podcastTitle: String? = null,
     onOpenPodcast: (() -> Unit)? = null,
+    /** Podcast name noted in "Recent" when this episode is played. */
+    playTitle: String = podcastTitle.orEmpty(),
 ) {
     val p = palette
+    val listen = LocalHistory.current[ep.audioUrl]
     var menu by remember { mutableStateOf(false) }
     Column {
         Row(
             Modifier.fillMaxWidth()
                 .combinedClickable(
-                    onClick = { a.onPlay(ep) },
+                    onClick = { a.onPlay(ep, playTitle) },
                     onLongClick = { menu = true },
                     onLongClickLabel = stringResource(R.string.add_to_queue),
                 )
@@ -518,14 +535,20 @@ private fun EpisodeRow(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val started = listen?.state == ListenState.STARTED && listen.remainingMs != null
                 val meta = listOfNotNull(
                     ep.publishedAt.takeIf { it > 0 }?.let { dateFormat.format(Date(it)) },
-                    ep.durationMs.takeIf { it > 0 }?.let { TimeFormat.format(it) },
+                    // Once started, "12:40 left" below says more than the full length.
+                    ep.durationMs.takeIf { it > 0 && !started }?.let { TimeFormat.format(it) },
                     if (download == EpisodeDownload.Done) stringResource(R.string.episode_downloaded) else null,
                 ).joinToString(" · ")
                 if (meta.isNotEmpty() || isNew) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (isNew) NewBadge(stringResource(R.string.new_badge))
                     if (meta.isNotEmpty()) Text(meta, fontSize = 13.sp, color = p.ink, style = tabular)
+                }
+                if (listen != null && listen.state != ListenState.NEW) {
+                    ListenLabel(listen, Modifier.padding(top = 2.dp))
+                    ListenProgress(listen, Modifier.padding(top = 4.dp, end = 8.dp))
                 }
             }
             when (download) {
@@ -542,7 +565,12 @@ private fun EpisodeRow(
                     Icon(Icons.Outlined.Delete, stringResource(R.string.delete_download), tint = p.ink)
                 }
             }
-            QueueMenu(menu, onDismiss = { menu = false }) { mode -> a.onQueue(ep, mode) }
+            QueueMenu(
+                menu,
+                onDismiss = { menu = false },
+                finished = listen?.finished == true,
+                onFinished = { a.onSetFinished(ep, it) },
+            ) { mode -> a.onQueue(ep, mode) }
         }
         InkDivider(Modifier.padding(horizontal = 20.dp))
     }

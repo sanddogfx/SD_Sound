@@ -141,4 +141,13 @@
     <string name="podcasts_new_empty_hint">Здесь появятся новые выпуски ваших подписок. Проверка идёт при открытии приложения.</string>
     <string name="new_badge">новое</string>
     <string name="new_badge_count">новых: %d</string>
+    <string name="recent_title">Недавние</string>
+    <string name="folders_title">Папки</string>
+    <string name="time_left">осталось %s</string>
+    <string name="listened">дослушано</string>
+    <string name="mark_listened">Отметить как дослушанное</string>
+    <string name="unmark_listened">Снять отметку «дослушано»</string>
+    <string name="remove_from_recent">Убрать из недавних</string>
+    <string name="recent_more">Показать все (%d)</string>
+    <string name="recent_less">Свернуть</string>
 </resources>

@@ -146,4 +146,13 @@
     <string name="podcasts_new_empty_hint">New episodes of your subscriptions appear here. They are checked when the app opens.</string>
     <string name="new_badge">new</string>
     <string name="new_badge_count">new: %d</string>
+    <string name="recent_title">Recent</string>
+    <string name="folders_title">Folders</string>
+    <string name="time_left">%s left</string>
+    <string name="listened">listened</string>
+    <string name="mark_listened">Mark as listened</string>
+    <string name="unmark_listened">Mark as not listened</string>
+    <string name="remove_from_recent">Remove from recent</string>
+    <string name="recent_more">Show all (%d)</string>
+    <string name="recent_less">Show less</string>
 </resources>

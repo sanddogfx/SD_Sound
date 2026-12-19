@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sanddogfx.sdsound.core.Bookmark
+import com.sanddogfx.sdsound.core.QueueItem
 import com.sanddogfx.sdsound.core.QueueMode
 import com.sanddogfx.sdsound.core.ThemeMode
 import com.sanddogfx.sdsound.core.TimeFormat
@@ -115,6 +116,7 @@ class MainActivity : AppCompatActivity() {
         val subscriptions by vm.subscriptions.collectAsStateWithLifecycle()
         val downloads by vm.downloads.collectAsStateWithLifecycle()
         val queue by vm.queue.collectAsStateWithLifecycle()
+        val history by vm.history.collectAsStateWithLifecycle()
 
         var tab by rememberSaveable { mutableStateOf(Tab.LIBRARY) }
         var showSpeed by rememberSaveable { mutableStateOf(false) }
@@ -170,6 +172,11 @@ class MainActivity : AppCompatActivity() {
                     onUp = { vm.navigateUp() },
                     onContinue = { vm.continueLast(); tab = Tab.PLAYER },
                     onQueueFile = { e, mode -> vm.addFileToQueue(e, mode); queued(mode) },
+                    history = history,
+                    onOpenRecent = { vm.openRecent(it); tab = Tab.PLAYER },
+                    onQueueRecent = { r, mode -> vm.addToQueue(listOf(QueueItem(r.uri, r.title)), mode); queued(mode) },
+                    onRemoveRecent = vm::removeRecent,
+                    onSetFinished = vm::setFinished,
                 )
                 Tab.PODCASTS -> PodcastsScreen(
                     state = podcasts,
@@ -190,11 +197,13 @@ class MainActivity : AppCompatActivity() {
                         onOpenPodcast = vm::openPodcast,
                         onBack = { vm.podcastsBack() },
                         onToggleSubscribe = vm::toggleSubscription,
-                        onPlay = { vm.playEpisode(it); tab = Tab.PLAYER },
+                        onPlay = { ep, podcast -> vm.playEpisode(ep, podcast); tab = Tab.PLAYER },
                         onDownload = vm::downloadEpisode,
                         onRemoveDownload = vm::removeEpisodeDownload,
                         onQueue = { ep, mode -> vm.addEpisodeToQueue(ep, mode); queued(mode) },
+                        onSetFinished = { ep, done -> vm.setFinished(ep.audioUrl, ep.title, done) },
                     ),
+                    history = history,
                 )
                 Tab.PLAYER -> if (showQueue) QueueScreen(
                     items = queue,

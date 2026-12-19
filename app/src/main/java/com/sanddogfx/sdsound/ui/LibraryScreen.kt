@@ -48,6 +48,12 @@ import androidx.compose.ui.unit.sp
 import com.sanddogfx.sdsound.LibraryUiState
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.AudioFiles
+import androidx.compose.material.icons.outlined.Podcasts
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
+import com.sanddogfx.sdsound.core.HistoryEntry
+import com.sanddogfx.sdsound.core.ListenState
 import com.sanddogfx.sdsound.core.LibraryFolder
 import com.sanddogfx.sdsound.core.QueueMode
 import com.sanddogfx.sdsound.library.DocEntry
@@ -65,8 +71,18 @@ fun LibraryScreen(
     onContinue: () -> Unit = {},
     /** Long press on a file: play it next or add it to the end of the queue. */
     onQueueFile: (DocEntry, QueueMode) -> Unit = { _, _ -> },
+    /** Listening history by uri: "Recent" on top, marks on files. */
+    history: Map<String, HistoryEntry> = emptyMap(),
+    onOpenRecent: (HistoryEntry) -> Unit = {},
+    onQueueRecent: (HistoryEntry, QueueMode) -> Unit = { _, _ -> },
+    onRemoveRecent: (String) -> Unit = {},
+    /** Long press: mark a file as listened or not (uri, title, listened). */
+    onSetFinished: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    /** Start with the whole Recent list open (screenshots). */
+    recentExpanded: Boolean = false,
 ) {
     val p = palette
+    var showAllRecent by rememberSaveable { mutableStateOf(recentExpanded) }
     Column(Modifier.fillMaxSize()) {
         val inFolder = state.path.isNotEmpty()
         Row(
@@ -106,6 +122,8 @@ fun LibraryScreen(
             inFolder -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                 items(state.entries, key = { it.uri }) { e ->
                     val playing = e.uri == currentMediaId
+                    val title = if (e.isFolder) e.name else AudioFiles.displayTitle(e.name)
+                    val listen = if (e.isFolder) null else history[e.uri]
                     LibraryRow(
                         icon = {
                             Icon(
@@ -118,14 +136,17 @@ fun LibraryScreen(
                                 tint = p.ink,
                             )
                         },
-                        title = if (e.isFolder) e.name else AudioFiles.displayTitle(e.name),
+                        title = title,
                         bold = playing || e.isFolder,
                         onClick = { onOpenEntry(e) },
                         onQueue = if (e.isFolder) null else { mode -> onQueueFile(e, mode) },
+                        listen = listen,
+                        finished = if (e.isFolder) null else listen?.finished == true,
+                        onFinished = { onSetFinished(e.uri, title, it) },
                     )
                 }
             }
-            state.folders.isEmpty() && state.lastSession == null -> EmptyState(
+            state.folders.isEmpty() && state.lastSession == null && history.isEmpty() -> EmptyState(
                 Icons.Outlined.LibraryMusic,
                 stringResource(R.string.library_empty_title),
                 stringResource(R.string.library_empty_text),
@@ -142,8 +163,10 @@ fun LibraryScreen(
                 }
             }
             else -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+                val recent = history.values.sortedByDescending { it.updatedAt }
                 val last = state.lastSession?.current
-                if (last != null && currentMediaId == null) {
+                // "Recent" does the same job; the big card stays only until something lands there.
+                if (last != null && currentMediaId == null && recent.isEmpty()) {
                     item {
                         val shape = RoundedCornerShape(14.dp)
                         Row(
@@ -178,6 +201,49 @@ fun LibraryScreen(
                         }
                     }
                 }
+                if (recent.isNotEmpty()) {
+                    item(key = "recent_label") { GroupLabel(stringResource(R.string.recent_title)) }
+                    val shown = if (showAllRecent) recent.take(RECENT_MAX) else recent.take(RECENT_SHORT)
+                    items(shown, key = { "recent:" + it.uri }) { r ->
+                        val playing = r.uri == currentMediaId
+                        LibraryRow(
+                            icon = {
+                                Icon(
+                                    when {
+                                        playing -> Icons.Outlined.PlayCircle
+                                        r.isPodcast -> Icons.Outlined.Podcasts
+                                        else -> Icons.Outlined.AudioFile
+                                    },
+                                    null,
+                                    tint = p.ink,
+                                )
+                            },
+                            title = r.title,
+                            subtitle = r.subtitle.ifBlank { null },
+                            bold = true,
+                            onClick = { onOpenRecent(r) },
+                            onQueue = { mode -> onQueueRecent(r, mode) },
+                            listen = r,
+                            finished = r.finished,
+                            onFinished = { onSetFinished(r.uri, r.title, it) },
+                            onRemoveRecent = { onRemoveRecent(r.uri) },
+                        )
+                    }
+                    if (recent.size > RECENT_SHORT) item(key = "recent_more") {
+                        Text(
+                            if (showAllRecent) stringResource(R.string.recent_less)
+                            else stringResource(R.string.recent_more, minOf(recent.size, RECENT_MAX)),
+                            Modifier.fillMaxWidth()
+                                .clickable(role = Role.Button) { showAllRecent = !showAllRecent }
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.ink,
+                            textDecoration = TextDecoration.Underline,
+                        )
+                    }
+                    if (state.folders.isNotEmpty()) item(key = "folders_label") { GroupLabel(stringResource(R.string.folders_title)) }
+                }
                 items(state.folders, key = { it.uri }) { f ->
                     LibraryRow(
                         icon = { Icon(Icons.Outlined.Folder, null, tint = p.ink) },
@@ -203,9 +269,16 @@ private fun LibraryRow(
     title: String,
     bold: Boolean,
     onClick: () -> Unit,
+    subtitle: String? = null,
     trailing: @Composable () -> Unit = {},
     /** When set, a long press opens the queue menu. */
     onQueue: ((QueueMode) -> Unit)? = null,
+    /** Where the user is in this file: "12:40 left" with a progress line, or "listened". */
+    listen: HistoryEntry? = null,
+    /** Listened mark for the long-press menu; null leaves it out. */
+    finished: Boolean? = null,
+    onFinished: (Boolean) -> Unit = {},
+    onRemoveRecent: (() -> Unit)? = null,
 ) {
     val p = palette
     var menu by remember { mutableStateOf(false) }
@@ -222,18 +295,43 @@ private fun LibraryRow(
         ) {
             icon()
             Spacer(Modifier.width(16.dp))
-            Text(
-                title,
-                Modifier.weight(1f).padding(end = 8.dp),
-                fontSize = 16.sp,
-                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
-                color = p.ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    title,
+                    fontSize = 16.sp,
+                    fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+                    color = p.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Text(subtitle, fontSize = 13.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (listen != null && listen.state != ListenState.NEW) {
+                    ListenLabel(listen, Modifier.padding(top = 2.dp))
+                    ListenProgress(listen, Modifier.padding(top = 4.dp, end = 8.dp))
+                }
+            }
             trailing()
-            if (onQueue != null) QueueMenu(menu, onDismiss = { menu = false }, onAdd = onQueue)
+            if (onQueue != null) {
+                QueueMenu(
+                    menu,
+                    onDismiss = { menu = false },
+                    finished = finished,
+                    onFinished = onFinished,
+                    onRemoveRecent = onRemoveRecent,
+                    onAdd = onQueue,
+                )
+            }
         }
         InkDivider(Modifier.padding(horizontal = 20.dp))
     }
 }
+
+@Composable
+private fun GroupLabel(text: String) =
+    InkSectionLabel(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp))
+
+/** Rows in "Recent" before "Show all", and the most it shows. */
+private const val RECENT_SHORT = 4
+private const val RECENT_MAX = 50

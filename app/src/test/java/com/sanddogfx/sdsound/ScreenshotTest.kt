@@ -9,6 +9,7 @@ import com.sanddogfx.sdsound.core.Bookmark
 import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.LastSession
 import com.sanddogfx.sdsound.core.Episode
+import com.sanddogfx.sdsound.core.HistoryEntry
 import com.sanddogfx.sdsound.core.LibraryFolder
 import com.sanddogfx.sdsound.core.NewEpisode
 import com.sanddogfx.sdsound.core.Podcast
@@ -102,6 +103,14 @@ class ScreenshotTest {
         NewEpisode(subs[3], Episode("d", "Лекция 5: Московская Русь", "https://x.test/h5.mp3", 3_100_000, 1_699_900_000_000L)),
     )
     private val newState = PodcastsUiState(section = PodcastSection.NEW, newItems = newItems)
+    private val history = listOf(
+        HistoryEntry("https://x.test/812.mp3", "Выпуск 812: Новости недели", "Радио-Т", 4_640_000, 5_400_000, updatedAt = 9),
+        HistoryEntry("content://book/03", "Мастер и Маргарита — Глава 3", "", 754_000, 2_431_000, updatedAt = 8),
+        HistoryEntry("content://book/02", "Мастер и Маргарита — Глава 2", "", 2_300_000, 2_300_000, finished = true, updatedAt = 7),
+        HistoryEntry("https://x.test/811.mp3", "Выпуск 811: Гость — разработчик Kotlin", "Радио-Т", 4_980_000, 4_980_000, finished = true, updatedAt = 6),
+        HistoryEntry("content://book/01", "Мастер и Маргарита — Глава 1", "", 2_100_000, 2_100_000, finished = true, updatedAt = 5),
+        HistoryEntry("https://x.test/h5.mp3", "Лекция 5: Московская Русь", "История государства", 400_000, 3_100_000, updatedAt = 4),
+    ).associateBy { it.uri }
     private val subsFullState = PodcastsUiState(section = PodcastSection.SUBSCRIPTIONS, newItems = newItems)
 
     private fun shot(name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1, content: @Composable () -> Unit) {
@@ -197,6 +206,7 @@ class ScreenshotTest {
                 "https://x.test/810.mp3" to EpisodeDownload.Active(37),
             ),
             currentMediaId = "https://x.test/812.mp3",
+            history = history,
         )
     }
 
@@ -204,9 +214,23 @@ class ScreenshotTest {
         PlayerScreen(player, bookmarks.filter { it.mediaUri == player.mediaId }, now, initiallyShowBookmarks = showBookmarks)
     }
 
-    @Composable private fun libraryScreen(state: LibraryUiState) = AppScaffold(Tab.LIBRARY, player) {
-        LibraryScreen(state, currentMediaId = if (state.path.isEmpty()) null else "content://book/03")
+    @Composable private fun libraryScreen(state: LibraryUiState, expanded: Boolean = false) = AppScaffold(Tab.LIBRARY, player) {
+        val empty = state.folders.isEmpty() && state.path.isEmpty() && state.lastSession == null
+        LibraryScreen(
+            state,
+            currentMediaId = if (state.path.isEmpty()) null else "content://book/03",
+            history = if (empty) emptyMap() else history,
+            recentExpanded = expanded,
+        )
     }
+    @Test fun recent_all_dark() = shot("24_recent_all", true) { libraryScreen(library, expanded = true) }
+    @Test fun recent_all_light() = shot("24_recent_all", false) { libraryScreen(library, expanded = true) }
+    @Config(qualifiers = "pl-w320dp-h700dp-xxhdpi")
+    @Test fun recent_pl_narrow() = shot("25_recent_pl_narrow", false) { libraryScreen(library) }
+    @Config(qualifiers = "be-w320dp-h700dp-xxhdpi")
+    @Test fun recent_be_narrow() = shot("25_recent_be_narrow", true) { libraryScreen(library) }
+    @Config(qualifiers = "en-w320dp-h700dp-xxhdpi")
+    @Test fun recent_en_narrow() = shot("25_recent_en_narrow", false) { libraryScreen(library) }
 
     @Composable private fun bookmarksScreen() = AppScaffold(Tab.BOOKMARKS, player) {
         BookmarksScreen(bookmarks)

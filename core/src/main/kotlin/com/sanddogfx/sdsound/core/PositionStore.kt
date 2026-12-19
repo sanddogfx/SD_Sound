@@ -30,15 +30,14 @@ class PositionStore(private val store: KeyValueStore) {
     companion object {
         const val KEY_PREFIX = "pos:"
         const val KEY_SESSION = "last_session"
-        /** If less than this is left, the file counts as finished. */
-        const val FINISHED_THRESHOLD_MS = 3_000L
         /** Positions smaller than this are not worth remembering. */
         const val MIN_POSITION_MS = 2_000L
         private val json = Json { ignoreUnknownKeys = true }
 
         fun normalize(positionMs: Long, durationMs: Long): Long {
             if (positionMs < MIN_POSITION_MS) return 0L
-            if (durationMs > 0 && durationMs - positionMs < FINISHED_THRESHOLD_MS) return 0L
+            // Same rule as the "listened" mark, so a finished file starts over next time.
+            if (ListeningHistory.isNearEnd(positionMs, durationMs)) return 0L
             return positionMs
         }
     }
