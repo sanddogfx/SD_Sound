@@ -47,6 +47,10 @@
     <string name="theme_system">Как в системе</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
+    <string name="settings_nav_style">Кнопки внизу</string>
+    <string name="nav_style_icons_label">Иконки с подписью</string>
+    <string name="nav_style_icons">Только иконки</string>
+    <string name="nav_style_text">Только текст</string>
     <string name="settings_language">Язык</string>
     <string name="language_system">Как в системе</string>
     <string name="settings_updates">Обновления</string>

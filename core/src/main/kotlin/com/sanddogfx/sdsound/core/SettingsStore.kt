@@ -18,6 +18,7 @@ data class Settings(
     /** Screen brightness inside the app, 0..100, or -1 to keep the system brightness. */
     val brightness: Int = -1,
     val inkPresets: List<InkPreset> = emptyList(),
+    val navStyle: NavStyle = NavStyle.ICONS_LABEL,
 )
 
 class SettingsStore(private val store: KeyValueStore) {
@@ -39,6 +40,7 @@ class SettingsStore(private val store: KeyValueStore) {
         store.putString("ink_saturation", new.saturation.toString())
         store.putString("brightness", new.brightness.toString())
         store.putString("ink_presets", json.encodeToString(presetSerializer, new.inkPresets))
+        store.putString("nav_style", new.navStyle.name)
     }
 
     private fun load() = Settings(
@@ -53,5 +55,6 @@ class SettingsStore(private val store: KeyValueStore) {
         brightness = store.getString("brightness")?.toIntOrNull()?.coerceIn(-1, 100) ?: -1,
         inkPresets = store.getString("ink_presets")
             ?.let { runCatching { json.decodeFromString(presetSerializer, it) }.getOrNull() } ?: emptyList(),
+        navStyle = store.getString("nav_style")?.let { runCatching { NavStyle.valueOf(it) }.getOrNull() } ?: NavStyle.ICONS_LABEL,
     )
 }

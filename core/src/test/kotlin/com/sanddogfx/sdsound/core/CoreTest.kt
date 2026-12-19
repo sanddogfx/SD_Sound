@@ -125,4 +125,11 @@ class CoreTest {
         assertEquals(30, again.brightness)
         assertEquals(listOf(InkPreset(true, 95, 40, 30)), again.inkPresets)
     }
+
+    @Test fun navStylePersists() {
+        val kv = InMemoryKeyValueStore()
+        assertEquals(NavStyle.ICONS_LABEL, SettingsStore(kv).settings.value.navStyle)
+        SettingsStore(kv).update { it.copy(navStyle = NavStyle.TEXT) }
+        assertEquals(NavStyle.TEXT, SettingsStore(kv).settings.value.navStyle)
+    }
 }

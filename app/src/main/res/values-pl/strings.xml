@@ -47,6 +47,10 @@
     <string name="theme_system">Jak w systemie</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>
+    <string name="settings_nav_style">Przyciski na dole</string>
+    <string name="nav_style_icons_label">Ikony z podpisem</string>
+    <string name="nav_style_icons">Tylko ikony</string>
+    <string name="nav_style_text">Tylko tekst</string>
     <string name="settings_language">Język</string>
     <string name="language_system">Jak w systemie</string>
     <string name="settings_updates">Aktualizacje</string>

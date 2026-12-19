@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.UpdateState
 import com.sanddogfx.sdsound.core.AppLanguage
+import com.sanddogfx.sdsound.core.NavStyle
 import com.sanddogfx.sdsound.core.Settings
 import com.sanddogfx.sdsound.core.ThemeMode
 
@@ -48,6 +49,7 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit = {},
     onDownload: () -> Unit = {},
     onBacklight: () -> Unit = {},
+    onNavStyle: (NavStyle) -> Unit = {},
 ) {
     val p = palette
     Column(Modifier.fillMaxSize()) {
@@ -67,6 +69,15 @@ fun SettingsScreen(
             ) {
                 Icon(if (p.night) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, null, tint = p.ink)
                 Text(stringResource(R.string.backlight_setup), color = p.ink, fontWeight = FontWeight.SemiBold)
+            }
+
+            SectionTitle(stringResource(R.string.settings_nav_style))
+            listOf(
+                NavStyle.ICONS_LABEL to R.string.nav_style_icons_label,
+                NavStyle.ICONS to R.string.nav_style_icons,
+                NavStyle.TEXT to R.string.nav_style_text,
+            ).forEach { (style, label) ->
+                RadioRow(stringResource(label), settings.navStyle == style) { onNavStyle(style) }
             }
 
             SectionTitle(stringResource(R.string.settings_language))

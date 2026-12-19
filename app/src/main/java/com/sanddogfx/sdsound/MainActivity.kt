@@ -151,6 +151,7 @@ class MainActivity : AppCompatActivity() {
             onTogglePlay = vm::togglePlay,
             onBacklight = { showBacklight = true },
             podcastsBadge = podcasts.newItems.isNotEmpty(),
+            navStyle = settings.navStyle,
         ) {
             when (tab) {
                 Tab.LIBRARY -> LibraryScreen(
@@ -229,6 +230,7 @@ class MainActivity : AppCompatActivity() {
                     onLanguage = vm::setLanguage,
                     onAutoUpdate = vm::setAutoUpdate,
                     onBacklight = { showBacklight = true },
+                    onNavStyle = vm::setNavStyle,
                     onCheckUpdate = { updateDialogDismissed = true; vm.checkForUpdate() },
                     onDownload = {
                         when (val u = update) {
