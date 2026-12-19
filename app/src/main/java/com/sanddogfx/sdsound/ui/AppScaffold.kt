@@ -52,6 +52,7 @@ import com.sanddogfx.sdsound.core.TimeFormat
 
 enum class Tab(val label: Int) {
     LIBRARY(R.string.tab_library),
+    PODCASTS(R.string.tab_podcasts),
     PLAYER(R.string.tab_player),
     BOOKMARKS(R.string.tab_bookmarks),
     SETTINGS(R.string.tab_settings),
@@ -120,7 +121,7 @@ private fun NavItem(label: String, selected: Boolean, modifier: Modifier, onClic
     ) {
         Text(
             label,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = p.ink,
             maxLines = 1,

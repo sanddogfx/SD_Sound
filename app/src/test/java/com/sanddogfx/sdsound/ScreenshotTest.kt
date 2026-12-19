@@ -8,7 +8,9 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.sanddogfx.sdsound.core.Bookmark
 import com.sanddogfx.sdsound.core.InkPreset
 import com.sanddogfx.sdsound.core.LastSession
+import com.sanddogfx.sdsound.core.Episode
 import com.sanddogfx.sdsound.core.LibraryFolder
+import com.sanddogfx.sdsound.core.Podcast
 import com.sanddogfx.sdsound.core.QueueItem
 import com.sanddogfx.sdsound.core.Settings
 import com.sanddogfx.sdsound.core.ThemeMode
@@ -19,6 +21,7 @@ import com.sanddogfx.sdsound.ui.BacklightPanel
 import com.sanddogfx.sdsound.ui.BookmarksScreen
 import com.sanddogfx.sdsound.ui.LibraryScreen
 import com.sanddogfx.sdsound.ui.PlayerScreen
+import com.sanddogfx.sdsound.ui.PodcastsScreen
 import com.sanddogfx.sdsound.ui.SdTheme
 import com.sanddogfx.sdsound.ui.SettingsScreen
 import com.sanddogfx.sdsound.ui.Tab
@@ -74,6 +77,21 @@ class ScreenshotTest {
         },
     )
 
+    private val top = listOf(
+        Podcast(1, null, "Радио-Т", "Umputun", "Технологии"),
+        Podcast(2, null, "Страшные истории на ночь с продолжением и очень длинным названием", "Студия", "Художественная проза"),
+        Podcast(3, null, "Дело в тренде", "Ivan Ivanov", "Общество и культура"),
+        Podcast(4, null, "История государства", "Ольга", "История"),
+    )
+    private val episodes = listOf(
+        Episode("a", "Выпуск 812: Новости недели", "https://x.test/812.mp3", 5_400_000, 1_700_000_000_000L),
+        Episode("b", "Выпуск 811: Гость — разработчик Kotlin", "https://x.test/811.mp3", 4_980_000, 1_699_300_000_000L),
+        Episode("c", "Выпуск 810", "https://x.test/810.mp3", 3_725_000, 1_698_700_000_000L),
+    )
+    private val topState = PodcastsUiState(section = PodcastSection.TOP, country = "PL", genreId = 1318, list = PodcastListState(top))
+    private val subsState = PodcastsUiState(section = PodcastSection.SUBSCRIPTIONS)
+    private val detailState = PodcastsUiState(detail = PodcastDetailState(top[0], episodes, loading = false))
+
     private fun shot(name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1, content: @Composable () -> Unit) {
         compose.setContent { SdTheme(dark, hue, saturation, brightness) { content() } }
         compose.onRoot().captureRoboImage("build/screenshots/${name}_${if (dark) "dark" else "light"}.png")
@@ -118,6 +136,24 @@ class ScreenshotTest {
     }
     @Test fun backlight_dark() = shot("10_backlight", true, 30, 80) {
         BacklightPanel(night = true, settings = tinted.copy(hue = 30, saturation = 80, brightness = -1), actions = BacklightActions(), onDone = {})
+    }
+
+    @Test fun podcasts_top_dark() = shot("12_podcasts_top", true) { podcastsScreen(topState) }
+    @Test fun podcasts_top_light() = shot("12_podcasts_top", false) { podcastsScreen(topState) }
+    @Test fun podcasts_detail_dark() = shot("13_podcast_detail", true) { podcastsScreen(detailState) }
+    @Test fun podcasts_detail_light() = shot("13_podcast_detail", false) { podcastsScreen(detailState) }
+    @Test fun podcasts_subs_empty_light() = shot("14_podcasts_subs_empty", false) { podcastsScreen(subsState) }
+
+    @Composable private fun podcastsScreen(state: PodcastsUiState) = AppScaffold(Tab.PODCASTS, player) {
+        PodcastsScreen(
+            state,
+            subscriptions = emptyList(),
+            downloads = mapOf(
+                "https://x.test/811.mp3" to EpisodeDownload.Done,
+                "https://x.test/810.mp3" to EpisodeDownload.Active(37),
+            ),
+            currentMediaId = "https://x.test/812.mp3",
+        )
     }
 
     @Composable private fun playerScreen(showBookmarks: Boolean = false) = AppScaffold(Tab.PLAYER, player) {
