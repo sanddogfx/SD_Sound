@@ -31,6 +31,8 @@ import com.sanddogfx.sdsound.ui.BookmarkDialog
 import com.sanddogfx.sdsound.ui.BookmarksScreen
 import com.sanddogfx.sdsound.ui.LibraryScreen
 import com.sanddogfx.sdsound.ui.PlayerScreen
+import com.sanddogfx.sdsound.ui.PodcastActions
+import com.sanddogfx.sdsound.ui.PodcastsScreen
 import com.sanddogfx.sdsound.ui.SdTheme
 import com.sanddogfx.sdsound.ui.SettingsScreen
 import com.sanddogfx.sdsound.ui.SleepDialog
@@ -105,6 +107,9 @@ class MainActivity : AppCompatActivity() {
         val settings by vm.settings.collectAsStateWithLifecycle()
         val update by vm.update.collectAsStateWithLifecycle()
         val cover by vm.cover.collectAsStateWithLifecycle()
+        val podcasts by vm.podcasts.collectAsStateWithLifecycle()
+        val subscriptions by vm.subscriptions.collectAsStateWithLifecycle()
+        val downloads by vm.downloads.collectAsStateWithLifecycle()
 
         var tab by rememberSaveable { mutableStateOf(Tab.LIBRARY) }
         var showSpeed by rememberSaveable { mutableStateOf(false) }
@@ -121,6 +126,7 @@ class MainActivity : AppCompatActivity() {
 
         BackHandler(enabled = tab == Tab.LIBRARY && library.path.isNotEmpty()) { vm.navigateUp() }
         BackHandler(enabled = tab != Tab.LIBRARY) { tab = Tab.LIBRARY }
+        BackHandler(enabled = tab == Tab.PODCASTS && podcasts.canGoBack) { vm.podcastsBack() }
 
         val now = System.currentTimeMillis()
         val openBookmark: (Bookmark) -> Unit = { vm.openBookmark(it); tab = Tab.PLAYER }
@@ -148,6 +154,28 @@ class MainActivity : AppCompatActivity() {
                     },
                     onUp = { vm.navigateUp() },
                     onContinue = { vm.continueLast(); tab = Tab.PLAYER },
+                )
+                Tab.PODCASTS -> PodcastsScreen(
+                    state = podcasts,
+                    subscriptions = subscriptions,
+                    downloads = downloads,
+                    currentMediaId = player.mediaId,
+                    actions = PodcastActions(
+                        onSection = vm::setPodcastSection,
+                        onCountry = vm::setPodcastCountry,
+                        onGenre = vm::setPodcastGenre,
+                        onQuery = vm::setPodcastQuery,
+                        onSearch = vm::searchPodcasts,
+                        onCloseSearch = vm::closeSearch,
+                        onLoadTop = vm::loadTop,
+                        onRetry = vm::retryPodcasts,
+                        onOpenPodcast = vm::openPodcast,
+                        onBack = { vm.podcastsBack() },
+                        onToggleSubscribe = vm::toggleSubscription,
+                        onPlay = { vm.playEpisode(it); tab = Tab.PLAYER },
+                        onDownload = vm::downloadEpisode,
+                        onRemoveDownload = vm::removeEpisodeDownload,
+                    ),
                 )
                 Tab.PLAYER -> PlayerScreen(
                     state = player,
