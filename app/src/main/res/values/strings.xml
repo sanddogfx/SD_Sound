@@ -52,6 +52,10 @@
     <string name="theme_system">As in system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="settings_nav_style">Bottom buttons</string>
+    <string name="nav_style_icons_label">Icons with a label</string>
+    <string name="nav_style_icons">Icons only</string>
+    <string name="nav_style_text">Text only</string>
     <string name="settings_language">Language</string>
     <string name="language_system">As in system</string>
     <string name="settings_updates">Updates</string>
