@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,10 +59,11 @@ import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.NavStyle
 import com.sanddogfx.sdsound.core.TimeFormat
 import androidx.compose.foundation.layout.offset
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -96,8 +98,24 @@ fun AppScaffold(
             Column(Modifier.background(p.paper).navigationBarsPadding()) {
                 if (player.hasMedia && tab != Tab.PLAYER) MiniPlayer(player, onOpen = { onTab(Tab.PLAYER) }, onTogglePlay)
                 InkDivider()
-                Row(Modifier.fillMaxWidth()) {
-                    Tab.entries.forEach { t -> NavItem(t, t == tab, t == Tab.PODCASTS && podcastsBadge, navStyle, Modifier.weight(1f)) { onTab(t) } }
+                // One font size for every label in the row, picked so the longest word (in bold) fits its cell.
+                val labels = Tab.entries.map { stringResource(it.label) }
+                val measurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val baseStyle = LocalTextStyle.current
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val cellPx = with(density) { (maxWidth / Tab.entries.size - 4.dp).roundToPx() }
+                    val start = if (navStyle == NavStyle.TEXT) 13f else 11f
+                    val fitted = remember(labels, cellPx, navStyle, density.fontScale, baseStyle) {
+                        var size = start
+                        while (size > 8f && labels.any { l ->
+                                measurer.measure(l, baseStyle.merge(TextStyle(fontSize = size.sp, fontWeight = FontWeight.Bold)), maxLines = 1, softWrap = false).size.width > cellPx
+                            }) size -= 0.5f
+                        size.sp
+                    }
+                    Row(Modifier.fillMaxWidth()) {
+                        Tab.entries.forEach { t -> NavItem(t, t == tab, t == Tab.PODCASTS && podcastsBadge, navStyle, fitted, Modifier.weight(1f)) { onTab(t) } }
+                    }
                 }
             }
         },
@@ -133,7 +151,7 @@ private fun HeaderBar(night: Boolean, onBacklight: () -> Unit) {
 }
 
 @Composable
-private fun NavItem(tab: Tab, selected: Boolean, badge: Boolean, style: NavStyle, modifier: Modifier, onClick: () -> Unit) {
+private fun NavItem(tab: Tab, selected: Boolean, badge: Boolean, style: NavStyle, labelSize: TextUnit, modifier: Modifier, onClick: () -> Unit) {
     val p = palette
     val label = stringResource(tab.label)
     Column(
@@ -147,7 +165,7 @@ private fun NavItem(tab: Tab, selected: Boolean, badge: Boolean, style: NavStyle
         when (style) {
             NavStyle.TEXT -> Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
                 Box {
-                    FitLabel(label, selected, visible = true, maxSize = 13.sp, underline = selected)
+                    FitLabel(label, selected, visible = true, labelSize, underline = selected)
                     if (badge) BadgeDot(Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-2).dp))
                 }
             }
@@ -162,7 +180,7 @@ private fun NavItem(tab: Tab, selected: Boolean, badge: Boolean, style: NavStyle
                 Spacer(Modifier.height(2.dp))
                 // Every tab lays out its label so all icons sit at the same height;
                 // only the active one is drawn. The slot grows with the font, so it never cuts letters.
-                FitLabel(label, selected, visible = selected, maxSize = 11.sp, underline = true)
+                FitLabel(label, selected, visible = selected, labelSize, underline = true)
             }
         }
     }
@@ -183,12 +201,10 @@ private fun BadgeDot(modifier: Modifier) {
     Box(modifier.size(9.dp).clip(CircleShape).background(p.paper).padding(1.5.dp).clip(CircleShape).background(p.ink))
 }
 
-/** One-line tab label that shrinks its font (down to 8sp) instead of being cut off. */
+/** One-line tab label at the row's common size. Hidden labels still take their place, so icons stay level. */
 @Composable
-private fun FitLabel(text: String, bold: Boolean, visible: Boolean, maxSize: TextUnit, underline: Boolean) {
+private fun FitLabel(text: String, bold: Boolean, visible: Boolean, fontSize: TextUnit, underline: Boolean) {
     val p = palette
-    var fontSize by remember(text, maxSize) { mutableStateOf(maxSize) }
-    var ready by remember(text, maxSize) { mutableStateOf(false) }
     Text(
         text,
         fontSize = fontSize,
@@ -197,13 +213,10 @@ private fun FitLabel(text: String, bold: Boolean, visible: Boolean, maxSize: Tex
         maxLines = 1,
         softWrap = false,
         textAlign = TextAlign.Center,
-        onTextLayout = { r ->
-            if (r.didOverflowWidth && fontSize.value > 8f) fontSize = (fontSize.value * 0.92f).coerceAtLeast(8f).sp else ready = true
-        },
         modifier = Modifier
             .padding(bottom = 4.dp)
             .drawWithContent {
-                if (!visible || !ready) return@drawWithContent
+                if (!visible) return@drawWithContent
                 drawContent()
                 if (underline) {
                     val y = size.height + 2.dp.toPx()
