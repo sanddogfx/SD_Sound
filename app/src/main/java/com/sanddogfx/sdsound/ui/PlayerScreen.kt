@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -186,8 +187,17 @@ fun PlayerScreen(
         // Speed and sleep timer.
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InkButton(onClick = onSpeedClick, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.speed), fontSize = 15.sp, color = p.ink, maxLines = 1)
-                Text(PlaybackSpeeds.label(state.speed), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = p.ink, style = tabular)
+                // Icon instead of the word, like the sleep button: "1.25×" never wraps on narrow screens.
+                Icon(Icons.Outlined.Speed, stringResource(R.string.speed), tint = p.ink, modifier = Modifier.size(20.dp))
+                Text(
+                    PlaybackSpeeds.label(state.speed),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.ink,
+                    style = tabular,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
             val sleepLabel = when {
                 state.sleepEndsAt != null -> TimeFormat.format((state.sleepEndsAt - now).coerceAtLeast(0))
