@@ -159,4 +159,6 @@
     <string name="scrub_fine">fein ×%d</string>
     <string name="scrub_hint">↓ feiner</string>
     <string name="scrub_position">Position in der Datei. Beim Ziehen nach unten wischen für feinere Schritte</string>
+    <string name="ink_tint_day">Getönte Tinte</string>
+    <string name="ink_tint_night">Getönter Hintergrund</string>
 </resources>

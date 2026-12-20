@@ -49,6 +49,7 @@ data class InkPreset(
     val hue: Int,
     val saturation: Int,
     val brightness: Int = -1,
+    val inkTint: Int = InkColors.DEFAULT_INK_TINT,
 )
 
 /**

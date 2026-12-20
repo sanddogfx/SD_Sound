@@ -159,4 +159,6 @@
     <string name="scrub_fine">точно ×%d</string>
     <string name="scrub_hint">↓ точніше</string>
     <string name="scrub_position">Позиція у файлі. Під час перетягування ведіть пальцем униз для точніших кроків</string>
+    <string name="ink_tint_day">Чорнило в тон</string>
+    <string name="ink_tint_night">Тло в тон</string>
 </resources>

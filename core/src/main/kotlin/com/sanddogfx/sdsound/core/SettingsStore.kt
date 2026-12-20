@@ -17,6 +17,8 @@ data class Settings(
     val saturation: Int = 0,
     /** Screen brightness inside the app, 0..100, or -1 to keep the system brightness. */
     val brightness: Int = -1,
+    /** How strongly the dark colour takes the backlight's hue, 0..100, see [InkColors]. */
+    val inkTint: Int = InkColors.DEFAULT_INK_TINT,
     val inkPresets: List<InkPreset> = emptyList(),
     val navStyle: NavStyle = NavStyle.ICONS_LABEL,
     /** LCD look: every ink stroke casts a faint copy of itself, shifted down and right. */
@@ -57,6 +59,7 @@ class SettingsStore(private val store: KeyValueStore) {
         store.putString("ink_hue", new.hue.toString())
         store.putString("ink_saturation", new.saturation.toString())
         store.putString("brightness", new.brightness.toString())
+        store.putString("ink_tint", new.inkTint.toString())
         store.putString("ink_presets", json.encodeToString(presetSerializer, new.inkPresets))
         store.putString("nav_style", new.navStyle.name)
         store.putString("lcd_shadow", new.lcdShadow.toString())
@@ -75,6 +78,7 @@ class SettingsStore(private val store: KeyValueStore) {
         hue = store.getString("ink_hue")?.toIntOrNull()?.coerceIn(0, 360) ?: 40,
         saturation = store.getString("ink_saturation")?.toIntOrNull()?.coerceIn(0, 100) ?: 0,
         brightness = store.getString("brightness")?.toIntOrNull()?.coerceIn(-1, 100) ?: -1,
+        inkTint = store.getString("ink_tint")?.toIntOrNull()?.coerceIn(0, 100) ?: InkColors.DEFAULT_INK_TINT,
         inkPresets = store.getString("ink_presets")
             ?.let { runCatching { json.decodeFromString(presetSerializer, it) }.getOrNull() } ?: emptyList(),
         navStyle = store.getString("nav_style")?.let { runCatching { NavStyle.valueOf(it) }.getOrNull() } ?: NavStyle.ICONS_LABEL,

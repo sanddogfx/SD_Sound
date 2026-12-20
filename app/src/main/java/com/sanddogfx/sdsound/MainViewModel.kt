@@ -792,15 +792,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setHue(hue: Int) = c.settings.update { it.copy(hue = hue.coerceIn(0, 360)) }
     fun setSaturation(value: Int) = c.settings.update { it.copy(saturation = value.coerceIn(0, 100)) }
     fun setBrightness(value: Int) = c.settings.update { it.copy(brightness = value.coerceIn(-1, 100)) }
+    fun setInkTint(value: Int) = c.settings.update { it.copy(inkTint = value.coerceIn(0, 100)) }
 
     /** Saves the current look as a preset; [night] is the mode on screen now. */
     fun savePreset(night: Boolean) = c.settings.update { s ->
-        val preset = InkPreset(night, s.hue, s.saturation, s.brightness)
+        val preset = InkPreset(night, s.hue, s.saturation, s.brightness, s.inkTint)
         if (preset in s.inkPresets) s else s.copy(inkPresets = s.inkPresets + preset)
     }
 
     fun applyPreset(preset: InkPreset) {
-        c.settings.update { it.copy(hue = preset.hue, saturation = preset.saturation, brightness = preset.brightness) }
+        c.settings.update { it.copy(hue = preset.hue, saturation = preset.saturation, brightness = preset.brightness, inkTint = preset.inkTint) }
         setNight(preset.night)
     }
 

@@ -117,16 +117,17 @@ fun SdTheme(
     hue: Int = 40,
     saturation: Int = 0,
     brightness: Int = -1,
+    inkTint: Int = InkColors.DEFAULT_INK_TINT,
     /** LCD shadow strength in percent, 0 = off. */
     shadow: Int = 0,
     shadowOffset: Int = 3,
     shadowAngle: Int = 135,
     content: @Composable () -> Unit,
 ) {
-    val palette = remember(night, hue, saturation, brightness, shadow, shadowOffset, shadowAngle) {
+    val palette = remember(night, hue, saturation, brightness, inkTint, shadow, shadowOffset, shadowAngle) {
         InkPalette(
-            paper = Color(InkColors.dim(InkColors.paper(night, hue, saturation), brightness)),
-            ink = Color(InkColors.dim(InkColors.ink(night, hue, saturation), brightness)),
+            paper = Color(InkColors.dim(InkColors.paper(night, hue, saturation, inkTint), brightness)),
+            ink = Color(InkColors.dim(InkColors.ink(night, hue, saturation, inkTint), brightness)),
             night = night,
             dim = if (brightness < 0) 1f else brightness.coerceIn(InkColors.MIN_BRIGHTNESS, 100) / 100f,
             shadow = shadow.coerceIn(0, 100) / 100f,
