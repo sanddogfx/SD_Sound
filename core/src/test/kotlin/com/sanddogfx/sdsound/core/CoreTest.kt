@@ -149,4 +149,19 @@ class CoreTest {
         assertEquals(LcdShadow.MAX_STRENGTH, clamped.lcdStrength)
         assertEquals(LcdShadow.MIN_OFFSET, clamped.lcdOffset)
     }
+
+    @Test fun fullSaturationIsVividButReadable() {
+        fun contrast(a: Int, b: Int): Float {
+            val (hi, lo) = listOf(InkColors.luminance(a), InkColors.luminance(b)).sortedDescending()
+            return (hi + 0.05f) / (lo + 0.05f)
+        }
+        for (hue in 0..360 step 10) {
+            val paper = InkColors.paper(night = false, hue = hue, saturation = 100)
+            assertTrue(contrast(paper, InkColors.DAY_INK) >= 7.5f, "day hue $hue")
+            val ink = InkColors.ink(night = true, hue = hue, saturation = 100)
+            assertTrue(contrast(ink, InkColors.NIGHT_PAPER) >= 7.5f, "night hue $hue")
+        }
+        // Yellow can be a pure colour: no grey mixed in.
+        assertEquals(InkColors.hsl(60f, 1f, 0.5f), InkColors.paper(night = false, hue = 60, saturation = 100))
+    }
 }

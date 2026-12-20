@@ -249,6 +249,9 @@ class ScreenshotTest {
     @Test fun lcd_player_warm_light() = shot("27_lcd_player_warm", false, tinted.hue, tinted.saturation, shadow = 25) { playerScreen() }
     @Test fun lcd_library_light() = shot("28_lcd_library", false, shadow = 25) { libraryScreen(library) }
     @Test fun lcd_settings_light() = shot("29_lcd_settings", false, shadow = 25) { settingsScreen() }
+    // Full saturation: a real colour, not a pastel.
+    @Test fun saturated_light() = shot("31_saturated", false, 30, 100, shadow = 25) { playerScreen() }
+    @Test fun saturated_dark() = shot("31_saturated", true, 200, 100, shadow = 25) { playerScreen() }
     @Test fun lcd_backlight_light() = shot("30_lcd_backlight", false, shadow = 25) {
         BacklightPanel(night = false, settings = Settings(), actions = BacklightActions(), onDone = {})
     }
