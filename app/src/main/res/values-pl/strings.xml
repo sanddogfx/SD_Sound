@@ -156,4 +156,7 @@
     <string name="lcd_offset">Przesunięcie cienia</string>
     <string name="lcd_offset_value">%1$d dp</string>
     <string name="lcd_angle">Kąt cienia</string>
+    <string name="scrub_fine">precyzyjnie ×%d</string>
+    <string name="scrub_hint">↓ dokładniej</string>
+    <string name="scrub_position">Miejsce w pliku. Podczas przeciągania przesuń palec w dół, by przewijać dokładniej</string>
 </resources>
