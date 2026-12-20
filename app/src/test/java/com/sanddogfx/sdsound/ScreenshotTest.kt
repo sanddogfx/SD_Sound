@@ -115,7 +115,7 @@ class ScreenshotTest {
 
     private fun shot(
         name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1,
-        shadow: Int = 0, shadowAngle: Int = 135, inkTint: Int = 30, content: @Composable () -> Unit,
+        shadow: Int = 0, shadowAngle: Int = 135, inkTint: Int = 50, content: @Composable () -> Unit,
     ) {
         compose.setContent { SdTheme(dark, hue, saturation, brightness, inkTint = inkTint, shadow = shadow, shadowAngle = shadowAngle) { content() } }
         compose.onRoot().captureRoboImage("build/screenshots/${name}_${if (dark) "dark" else "light"}.png")
@@ -288,6 +288,10 @@ class ScreenshotTest {
     @Test fun lcd_angle_up_left() = shot("32_lcd_angle_315", false, shadow = 35, shadowAngle = 315) { playerScreen() }
     // Ink tint slider: yellow paper with neutral, default and full-tint ink.
     @Test fun ink_tint_0() = shot("33_ink_tint_000", false, 64, 100, shadow = 25, inkTint = 0) { playerScreen() }
+    @Test fun ink_tint_50() = shot("33_ink_tint_050", false, 64, 100, shadow = 15, inkTint = 50) { playerScreen() }
+    @Test fun ink_tint_orange_0() = shot("35_ink_orange_000", false, 30, 100, shadow = 15, inkTint = 0) { playerScreen() }
+    @Test fun ink_tint_orange_50() = shot("35_ink_orange_050", false, 30, 100, shadow = 15, inkTint = 50) { playerScreen() }
+    @Test fun ink_tint_orange_100() = shot("35_ink_orange_100", false, 30, 100, shadow = 15, inkTint = 100) { playerScreen() }
     @Test fun ink_tint_100() = shot("33_ink_tint_100", false, 64, 100, shadow = 25, inkTint = 100) { playerScreen() }
     @Test fun ink_tint_100_night() = shot("33_ink_tint_100", true, 30, 100, shadow = 25, inkTint = 100) { playerScreen() }
     @Test fun ink_tint_panel() = shot("34_ink_tint_panel", false, 64, 100, inkTint = 100) {

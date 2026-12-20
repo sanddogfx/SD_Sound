@@ -186,14 +186,13 @@ class CoreTest {
 
     @Test fun fullSaturationIsVividButReadable() {
         fun contrast(a: Int, b: Int): Float {
-            val (hi, lo) = listOf(InkColors.luminance(a), InkColors.luminance(b)).sortedDescending()
-            return (hi + 0.05f) / (lo + 0.05f)
+            return InkColors.contrast(a, b)
         }
         for (hue in 0..360 step 10) for (sat in 0..100 step 20) for (tint in 0..100 step 25) {
             val day = contrast(InkColors.paper(false, hue, sat, tint), InkColors.ink(false, hue, sat, tint))
-            assertTrue(day >= 5.9f, "day hue $hue sat $sat tint $tint: $day")
+            assertTrue(day >= 4.45f, "day hue $hue sat $sat tint $tint: $day")
             val night = contrast(InkColors.paper(true, hue, sat, tint), InkColors.ink(true, hue, sat, tint))
-            assertTrue(night >= 5.9f, "night hue $hue sat $sat tint $tint: $night")
+            assertTrue(night >= 4.45f, "night hue $hue sat $sat tint $tint: $night")
         }
         // Yellow can be a pure colour: no grey mixed in.
         assertEquals(InkColors.hsl(60f, 1f, 0.5f), InkColors.paper(night = false, hue = 60, saturation = 100))

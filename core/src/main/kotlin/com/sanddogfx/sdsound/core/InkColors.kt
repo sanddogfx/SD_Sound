@@ -2,6 +2,7 @@ package com.sanddogfx.sdsound.core
 
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.sqrt
 import kotlin.math.roundToInt
 
 /**
@@ -30,34 +31,36 @@ object InkColors {
     }
 
     /** How strongly the dark colour takes the hue, 0..100 (0 = neutral black). */
-    const val DEFAULT_INK_TINT = 30
+    const val DEFAULT_INK_TINT = 50
 
-    /** Contrast the dark colour always keeps against the light one. */
-    private const val MIN_DARK_CONTRAST = 6f
+    /** Contrast the dark colour keeps against the light one: strict when barely tinted, looser at full tint. */
+    private const val CONTRAST_UNTINTED = 7f
+    private const val CONTRAST_FULL_TINT = 4.5f
 
     /**
      * The dark colour (ink by day, background at night) in the backlight's hue, like the crystals of
-     * an old handheld LCD: with orange paper the text is a dark orange, not black. The crystals are
+     * an old handheld LCD: with orange paper the text is a dark brown-orange, not black. The crystals are
      * black lit by the same backlight, so the tint follows the paper: grey paper gives neutral ink,
      * the more colourful the paper, the more colourful the ink. [inkTint] sets how much the backlight
-     * shows through: 0 is neutral black; higher is more coloured and a bit lighter, but never below
-     * [MIN_DARK_CONTRAST] against [light].
+     * shows through: 0 is neutral black; 100 is a clearly coloured dark tone, as light as the contrast
+     * allows (never below [CONTRAST_FULL_TINT] against [light], which still reads well).
      */
     private fun dark(hue: Int, saturation: Int, inkTint: Int, base: Float, light: Int): Int {
-        val t = inkTint.coerceIn(0, 100) / 100f * (saturation.coerceIn(0, 100) / 100f)
+        val t = inkTint.coerceIn(0, 100) / 100f * sqrt(saturation.coerceIn(0, 100) / 100f)
         if (t == 0f) return hsl(0f, 0f, base)
         val h = hue.toFloat()
+        val minContrast = CONTRAST_UNTINTED - (CONTRAST_UNTINTED - CONTRAST_FULL_TINT) * t
         // Lightest allowed lightness for this hue and tint; contrast only drops as lightness grows.
         var lo = base
-        var hi = 0.35f
-        if (contrast(light, hsl(h, t, hi)) < MIN_DARK_CONTRAST) {
+        var hi = 0.45f
+        if (contrast(light, hsl(h, t, hi)) < minContrast) {
             repeat(20) {
                 val mid = (lo + hi) / 2f
-                if (contrast(light, hsl(h, t, mid)) >= MIN_DARK_CONTRAST) lo = mid else hi = mid
+                if (contrast(light, hsl(h, t, mid)) >= minContrast) lo = mid else hi = mid
             }
             hi = lo
         }
-        return hsl(h, t, base + (hi - base) * t)
+        return hsl(h, t, base + (hi - base) * t.pow(0.7f))
     }
 
     /** WCAG contrast ratio of two opaque colours, 1..21. */
