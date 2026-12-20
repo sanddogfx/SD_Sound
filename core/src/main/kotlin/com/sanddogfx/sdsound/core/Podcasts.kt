@@ -48,7 +48,7 @@ enum class PodcastGenre(val id: Int, val key: String) {
 
 object PodcastCountries {
     /** Storefront codes offered for charts. Names come from the system locale. */
-    val codes = listOf("RU", "PL", "BY", "US", "GB", "DE", "FR", "ES", "IT", "LT", "LV", "EE", "CZ", "KZ", "CA", "AU")
+    val codes = listOf("RU", "PL", "BY", "UA", "US", "GB", "DE", "FR", "ES", "IT", "LT", "LV", "EE", "CZ", "KZ", "CA", "AU")
 
     fun default(deviceCountry: String): String {
         val cc = deviceCountry.uppercase()

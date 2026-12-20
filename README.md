@@ -8,7 +8,7 @@ Android audio player for audiobooks, podcasts and music, with bookmarks.
 - Remembers the position in every file; bookmarks with title and note.
 - Speed 0.5–3×, ±10/30 s, sleep timer with fade-out, end-of-track timer.
 - Background playback, lock screen and headset controls (Media3).
-- Languages: English, Русский, Polski, Беларуская. Light and dark themes.
+- Languages: English, Беларуская, Deutsch, Español, Lietuvių, Polski, Русский, Українська. Light and dark themes.
 - In-app updates from GitHub Releases of this repository.
 
 ## Install

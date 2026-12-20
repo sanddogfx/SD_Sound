@@ -108,12 +108,17 @@ fun SettingsScreen(
             }
 
             SectionTitle(stringResource(R.string.settings_language))
+            // English, Belarusian always second, then the rest alphabetically by their own names.
             listOf(
                 AppLanguage.SYSTEM to stringResource(R.string.language_system),
-                AppLanguage.RUSSIAN to stringResource(R.string.lang_ru),
-                AppLanguage.BELARUSIAN to stringResource(R.string.lang_be),
-                AppLanguage.POLISH to stringResource(R.string.lang_pl),
                 AppLanguage.ENGLISH to stringResource(R.string.lang_en),
+                AppLanguage.BELARUSIAN to stringResource(R.string.lang_be),
+                AppLanguage.GERMAN to stringResource(R.string.lang_de),
+                AppLanguage.SPANISH to stringResource(R.string.lang_es),
+                AppLanguage.LITHUANIAN to stringResource(R.string.lang_lt),
+                AppLanguage.POLISH to stringResource(R.string.lang_pl),
+                AppLanguage.RUSSIAN to stringResource(R.string.lang_ru),
+                AppLanguage.UKRAINIAN to stringResource(R.string.lang_uk),
             ).forEach { (lang, label) ->
                 RadioRow(label, settings.language == lang) { onLanguage(lang) }
             }

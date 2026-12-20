@@ -51,11 +51,19 @@ data class InkPreset(
     val brightness: Int = -1,
 )
 
-/** Languages offered in the app. Ukrainian is intentionally not included. */
+/**
+ * Languages offered in the app, in the order shown in Settings:
+ * English first, Belarusian always second, then the rest alphabetically by their own names.
+ * Entries are saved by name, so renaming one resets the user's choice.
+ */
 enum class AppLanguage(val tag: String) {
     SYSTEM(""),
     ENGLISH("en"),
-    RUSSIAN("ru"),
-    POLISH("pl"),
     BELARUSIAN("be"),
+    GERMAN("de"),
+    SPANISH("es"),
+    LITHUANIAN("lt"),
+    POLISH("pl"),
+    RUSSIAN("ru"),
+    UKRAINIAN("uk"),
 }

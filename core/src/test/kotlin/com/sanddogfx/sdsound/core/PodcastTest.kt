@@ -2,7 +2,6 @@ package com.sanddogfx.sdsound.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -16,9 +15,10 @@ class PodcastTest {
         assertEquals("https://itunes.apple.com/by/rss/toppodcasts/limit=50/genre=1318/json", PodcastApi.chartUrl("BY", 1318))
     }
 
-    @Test fun noUkraine() {
-        assertFalse("UA" in PodcastCountries.codes)
-        assertEquals("US", PodcastCountries.default("UA"))
+    @Test fun countries() {
+        assertTrue("UA" in PodcastCountries.codes)
+        assertEquals("UA", PodcastCountries.default("ua"))
+        assertEquals("US", PodcastCountries.default("JP"))
         assertEquals("PL", PodcastCountries.default("pl"))
     }
 

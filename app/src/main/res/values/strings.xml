@@ -5,6 +5,10 @@
     <string name="lang_ru" translatable="false">Русский</string>
     <string name="lang_pl" translatable="false">Polski</string>
     <string name="lang_be" translatable="false">Беларуская</string>
+    <string name="lang_de" translatable="false">Deutsch</string>
+    <string name="lang_es" translatable="false">Español</string>
+    <string name="lang_lt" translatable="false">Lietuvių</string>
+    <string name="lang_uk" translatable="false">Українська</string>
     <string name="tab_library">Library</string>
     <string name="tab_player">Player</string>
     <string name="tab_bookmarks">Bookmarks</string>
