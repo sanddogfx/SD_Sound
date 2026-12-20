@@ -141,16 +141,20 @@ class CoreTest {
         val first = SettingsStore(kv).settings.value
         assertEquals(true, first.lcdShadow)
         assertEquals(LcdShadow.DEFAULT_STRENGTH, first.lcdStrength)
-        SettingsStore(kv).update { it.copy(lcdShadow = false, lcdStrength = 40, lcdOffset = 5) }
+        assertEquals(135, first.lcdAngle)
+        SettingsStore(kv).update { it.copy(lcdShadow = false, lcdStrength = 40, lcdOffset = 5, lcdAngle = 270) }
         val again = SettingsStore(kv).settings.value
         assertEquals(false, again.lcdShadow)
         assertEquals(40, again.lcdStrength)
         assertEquals(5, again.lcdOffset)
+        assertEquals(270, again.lcdAngle)
         kv.putString("lcd_strength", "500")
         kv.putString("lcd_offset", "-3")
+        kv.putString("lcd_angle", "-90")
         val clamped = SettingsStore(kv).settings.value
         assertEquals(LcdShadow.MAX_STRENGTH, clamped.lcdStrength)
         assertEquals(LcdShadow.MIN_OFFSET, clamped.lcdOffset)
+        assertEquals(270, clamped.lcdAngle)
     }
 
     @Test fun fullSaturationIsVividButReadable() {

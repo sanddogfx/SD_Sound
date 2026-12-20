@@ -115,9 +115,9 @@ class ScreenshotTest {
 
     private fun shot(
         name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1,
-        shadow: Int = 0, content: @Composable () -> Unit,
+        shadow: Int = 0, shadowAngle: Int = 135, content: @Composable () -> Unit,
     ) {
-        compose.setContent { SdTheme(dark, hue, saturation, brightness, shadow = shadow) { content() } }
+        compose.setContent { SdTheme(dark, hue, saturation, brightness, shadow = shadow, shadowAngle = shadowAngle) { content() } }
         compose.onRoot().captureRoboImage("build/screenshots/${name}_${if (dark) "dark" else "light"}.png")
     }
 
@@ -252,6 +252,7 @@ class ScreenshotTest {
     // Full saturation: a real colour, not a pastel.
     @Test fun saturated_light() = shot("31_saturated", false, 30, 100, shadow = 25) { playerScreen() }
     @Test fun saturated_dark() = shot("31_saturated", true, 200, 100, shadow = 25) { playerScreen() }
+    @Test fun lcd_angle_up_left() = shot("32_lcd_angle_315", false, shadow = 35, shadowAngle = 315) { playerScreen() }
     @Test fun lcd_backlight_light() = shot("30_lcd_backlight", false, shadow = 25) {
         BacklightPanel(night = false, settings = Settings(), actions = BacklightActions(), onDone = {})
     }

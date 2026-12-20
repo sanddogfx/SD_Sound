@@ -25,6 +25,8 @@ data class Settings(
     val lcdStrength: Int = LcdShadow.DEFAULT_STRENGTH,
     /** Shadow shift in dp, [LcdShadow.MIN_OFFSET]..[LcdShadow.MAX_OFFSET]. */
     val lcdOffset: Int = LcdShadow.DEFAULT_OFFSET,
+    /** Where the shadow falls, degrees clockwise from straight up: 90 right, 180 down. */
+    val lcdAngle: Int = LcdShadow.DEFAULT_ANGLE,
 )
 
 object LcdShadow {
@@ -34,6 +36,7 @@ object LcdShadow {
     const val MIN_OFFSET = 1
     const val MAX_OFFSET = 6
     const val DEFAULT_OFFSET = 3
+    const val DEFAULT_ANGLE = 135
 }
 
 class SettingsStore(private val store: KeyValueStore) {
@@ -59,6 +62,7 @@ class SettingsStore(private val store: KeyValueStore) {
         store.putString("lcd_shadow", new.lcdShadow.toString())
         store.putString("lcd_strength", new.lcdStrength.toString())
         store.putString("lcd_offset", new.lcdOffset.toString())
+        store.putString("lcd_angle", new.lcdAngle.toString())
     }
 
     private fun load() = Settings(
@@ -79,5 +83,6 @@ class SettingsStore(private val store: KeyValueStore) {
             ?.coerceIn(LcdShadow.MIN_STRENGTH, LcdShadow.MAX_STRENGTH) ?: LcdShadow.DEFAULT_STRENGTH,
         lcdOffset = store.getString("lcd_offset")?.toIntOrNull()
             ?.coerceIn(LcdShadow.MIN_OFFSET, LcdShadow.MAX_OFFSET) ?: LcdShadow.DEFAULT_OFFSET,
+        lcdAngle = store.getString("lcd_angle")?.toIntOrNull()?.let { ((it % 360) + 360) % 360 } ?: LcdShadow.DEFAULT_ANGLE,
     )
 }

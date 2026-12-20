@@ -85,6 +85,7 @@ class MainActivity : AppCompatActivity() {
                 dark, settings.hue, settings.saturation, settings.brightness,
                 shadow = if (settings.lcdShadow) settings.lcdStrength else 0,
                 shadowOffset = settings.lcdOffset,
+                shadowAngle = settings.lcdAngle,
             ) {
                 AppContent(
                     vm = vm,
@@ -247,6 +248,7 @@ class MainActivity : AppCompatActivity() {
                     onLcdShadow = vm::setLcdShadow,
                     onLcdStrength = vm::setLcdStrength,
                     onLcdOffset = vm::setLcdOffset,
+                    onLcdAngle = vm::setLcdAngle,
                     onCheckUpdate = { updateDialogDismissed = true; vm.checkForUpdate() },
                     onDownload = {
                         when (val u = update) {
