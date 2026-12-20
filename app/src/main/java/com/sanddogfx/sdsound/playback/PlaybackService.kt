@@ -58,7 +58,7 @@ class PlaybackService : MediaSessionService() {
         val c = container
         // Podcast links often hop between http and https (trackers, CDNs), so allow that.
         val http = DefaultHttpDataSource.Factory()
-            .setUserAgent("SD_Sound-Android")
+            .setUserAgent("Vodhuk-Android")
             .setAllowCrossProtocolRedirects(true)
         // DefaultDataSource reads files from folders (content://, file://) and hands web addresses to [http].
         // Passing [http] alone made every file from a folder fail to play.

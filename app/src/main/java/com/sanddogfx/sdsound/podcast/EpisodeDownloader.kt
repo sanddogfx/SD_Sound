@@ -25,7 +25,7 @@ class EpisodeDownloader(private val context: Context) {
             .setTitle(title)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_PODCASTS, name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .addRequestHeader("User-Agent", "SD_Sound-Android")
+            .addRequestHeader("User-Agent", "Vodhuk-Android")
         return dm.enqueue(request)
     }
 

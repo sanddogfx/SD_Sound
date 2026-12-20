@@ -62,7 +62,7 @@
     <string name="update_download">Скачать и установить</string>
     <string name="update_downloading">Загрузка… %d%%</string>
     <string name="update_error">Не удалось проверить обновления. Проверьте интернет.</string>
-    <string name="update_install_permission">Разрешите SD_Sound устанавливать обновления на следующем экране, затем нажмите кнопку ещё раз.</string>
+    <string name="update_install_permission">Разрешите Vodhuk устанавливать обновления на следующем экране, затем нажмите кнопку ещё раз.</string>
     <string name="version">Версия %s</string>
     <string name="queue_position">%1$d из %2$d</string>
     <string name="queue_title">Очередь</string>

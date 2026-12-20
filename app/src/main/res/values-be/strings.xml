@@ -62,7 +62,7 @@
     <string name="update_download">Спампаваць і ўсталяваць</string>
     <string name="update_downloading">Спампоўка… %d%%</string>
     <string name="update_error">Не ўдалося праверыць абнаўленні. Праверце інтэрнэт.</string>
-    <string name="update_install_permission">Дазвольце SD_Sound усталёўваць абнаўленні на наступным экране, потым націсніце кнопку яшчэ раз.</string>
+    <string name="update_install_permission">Дазвольце Vodhuk усталёўваць абнаўленні на наступным экране, потым націсніце кнопку яшчэ раз.</string>
     <string name="version">Версія %s</string>
     <string name="queue_position">%1$d з %2$d</string>
     <string name="queue_title">Чарга</string>
