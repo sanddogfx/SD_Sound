@@ -103,8 +103,11 @@ class CoreTest {
         assertEquals(0xFF00FF00.toInt(), InkColors.hsl(120f, 1f, 0.5f))
         // No tint: neutral paper by day, fixed dark ink.
         assertEquals(0xFFF2F2F2.toInt(), InkColors.paper(night = false, hue = 40, saturation = 0))
-        assertEquals(InkColors.DAY_INK, InkColors.ink(night = false, hue = 200, saturation = 80))
-        assertEquals(InkColors.NIGHT_PAPER, InkColors.paper(night = true, hue = 200, saturation = 80))
+        assertEquals(InkColors.DAY_INK, InkColors.ink(night = false, hue = 200, saturation = 0))
+        assertEquals(InkColors.NIGHT_PAPER, InkColors.paper(night = true, hue = 200, saturation = 0))
+        // With a tint, the dark colour takes the hue too: dark orange instead of black.
+        val darkOrange = InkColors.ink(night = false, hue = 30, saturation = 100)
+        assertTrue(((darkOrange shr 16) and 0xFF) > (darkOrange and 0xFF) + 40)
         // Tinted paper is warmer: more red than blue.
         val warm = InkColors.paper(night = false, hue = 40, saturation = 60)
         assertTrue(((warm shr 16) and 0xFF) > (warm and 0xFF))
@@ -138,15 +141,34 @@ class CoreTest {
         val first = SettingsStore(kv).settings.value
         assertEquals(true, first.lcdShadow)
         assertEquals(LcdShadow.DEFAULT_STRENGTH, first.lcdStrength)
-        SettingsStore(kv).update { it.copy(lcdShadow = false, lcdStrength = 40, lcdOffset = 5) }
+        assertEquals(135, first.lcdAngle)
+        SettingsStore(kv).update { it.copy(lcdShadow = false, lcdStrength = 40, lcdOffset = 5, lcdAngle = 270) }
         val again = SettingsStore(kv).settings.value
         assertEquals(false, again.lcdShadow)
         assertEquals(40, again.lcdStrength)
         assertEquals(5, again.lcdOffset)
+        assertEquals(270, again.lcdAngle)
         kv.putString("lcd_strength", "500")
         kv.putString("lcd_offset", "-3")
+        kv.putString("lcd_angle", "-90")
         val clamped = SettingsStore(kv).settings.value
         assertEquals(LcdShadow.MAX_STRENGTH, clamped.lcdStrength)
         assertEquals(LcdShadow.MIN_OFFSET, clamped.lcdOffset)
+        assertEquals(270, clamped.lcdAngle)
+    }
+
+    @Test fun fullSaturationIsVividButReadable() {
+        fun contrast(a: Int, b: Int): Float {
+            val (hi, lo) = listOf(InkColors.luminance(a), InkColors.luminance(b)).sortedDescending()
+            return (hi + 0.05f) / (lo + 0.05f)
+        }
+        for (hue in 0..360 step 10) for (sat in 0..100 step 20) {
+            val day = contrast(InkColors.paper(false, hue, sat), InkColors.ink(false, hue, sat))
+            assertTrue(day >= 6f, "day hue $hue sat $sat: $day")
+            val night = contrast(InkColors.paper(true, hue, sat), InkColors.ink(true, hue, sat))
+            assertTrue(night >= 6f, "night hue $hue sat $sat: $night")
+        }
+        // Yellow can be a pure colour: no grey mixed in.
+        assertEquals(InkColors.hsl(60f, 1f, 0.5f), InkColors.paper(night = false, hue = 60, saturation = 100))
     }
 }

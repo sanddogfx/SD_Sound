@@ -155,4 +155,5 @@
     <string name="lcd_strength">Сіла цені</string>
     <string name="lcd_offset">Зрух цені</string>
     <string name="lcd_offset_value">%1$d dp</string>
+    <string name="lcd_angle">Вугал цені</string>
 </resources>

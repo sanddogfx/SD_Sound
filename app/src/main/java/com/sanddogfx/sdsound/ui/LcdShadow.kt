@@ -12,10 +12,12 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * LCD look, like the screen of an old handheld console: the liquid crystals cast a faint
- * shadow on the backing. The content is drawn a second time, shifted down and right, as a
+ * shadow on the backing. The content is drawn a second time, shifted the way the user chose, as a
  * film of ink whose opacity follows how "inky" each pixel is: paper casts nothing, ink casts
  * [InkPalette.shadow]. The film goes over the content, so it only shows on paper (ink over
  * ink changes nothing), and the screen's paper backgrounds need no changes.
@@ -30,7 +32,8 @@ fun Modifier.lcdShadow(): Modifier {
     return drawWithContent {
         drawContent()
         val d = p.shadowOffset.dp.toPx()
-        translate(d, d) {
+        val a = Math.toRadians(p.shadowAngle.toDouble())
+        translate((d * sin(a)).toFloat(), (-d * cos(a)).toFloat()) {
             drawIntoCanvas { canvas ->
                 canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
                 this@drawWithContent.drawContent()

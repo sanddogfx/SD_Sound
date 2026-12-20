@@ -1,6 +1,7 @@
 package com.sanddogfx.sdsound.core
 
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -9,19 +10,61 @@ import kotlin.math.roundToInt
  * By day the paper is tinted; at night the ink (the light text) is tinted.
  */
 object InkColors {
+    /** Untinted (saturation 0) dark colours. */
     const val DAY_INK: Int = 0xFF111111.toInt()
     const val NIGHT_PAPER: Int = 0xFF0D0D0D.toInt()
 
+    /**
+     * Saturation goes all the way to a pure colour. Lightness falls with saturation towards 50 %
+     * (the most vivid), but never so low that the text loses contrast: dark hues such as blue
+     * stay lighter than bright ones such as yellow.
+     */
     fun paper(night: Boolean, hue: Int, saturation: Int): Int {
-        if (night) return NIGHT_PAPER
-        val s = saturation.coerceIn(0, 100)
-        return hsl(hue.toFloat(), s * 0.60f / 100f, (95f - s * 0.13f) / 100f)
+        if (night) return dark(hue, saturation, base = 0.051f)
+        return tinted(hue, saturation, startLightness = 0.95f)
     }
 
     fun ink(night: Boolean, hue: Int, saturation: Int): Int {
-        if (!night) return DAY_INK
-        val s = saturation.coerceIn(0, 100)
-        return hsl(hue.toFloat(), s * 0.70f / 100f, (88f - s * 0.14f) / 100f)
+        if (!night) return dark(hue, saturation, base = 0.067f)
+        return tinted(hue, saturation, startLightness = 0.88f)
+    }
+
+    /**
+     * The dark colour takes the backlight's hue too, like the crystals of an old handheld LCD:
+     * with orange paper the text is a very dark orange, not black. Neutral at saturation 0.
+     */
+    private fun dark(hue: Int, saturation: Int, base: Float): Int {
+        val s = saturation.coerceIn(0, 100) / 100f
+        return hsl(hue.toFloat(), s, base + 0.05f * s)
+    }
+
+    /** Lowest relative luminance of the tinted colour: about 8:1 contrast against the near-black one. */
+    private const val MIN_LUMINANCE = 0.40f
+
+    private fun tinted(hue: Int, saturation: Int, startLightness: Float): Int {
+        val s = saturation.coerceIn(0, 100) / 100f
+        val h = hue.toFloat()
+        val wanted = startLightness - (startLightness - 0.5f) * s
+        // Smallest lightness (between 50 % and the start) that keeps enough luminance; it only grows with lightness.
+        var lo = 0.5f
+        var hi = startLightness
+        if (luminance(hsl(h, s, lo)) < MIN_LUMINANCE) {
+            repeat(20) {
+                val mid = (lo + hi) / 2f
+                if (luminance(hsl(h, s, mid)) >= MIN_LUMINANCE) hi = mid else lo = mid
+            }
+            lo = hi
+        }
+        return hsl(h, s, maxOf(wanted, lo))
+    }
+
+    /** WCAG relative luminance of an opaque ARGB colour, 0..1. */
+    fun luminance(argb: Int): Float {
+        fun lin(shift: Int): Double {
+            val c = ((argb shr shift) and 0xFF) / 255.0
+            return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        }
+        return (0.2126 * lin(16) + 0.7152 * lin(8) + 0.0722 * lin(0)).toFloat()
     }
 
     /** Lowest backlight level the user can choose, so the text never disappears completely. */

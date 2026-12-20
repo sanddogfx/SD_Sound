@@ -34,8 +34,10 @@ data class InkPalette(
     val dim: Float = 1f,
     /** LCD shadow strength 0..1; 0 turns it off. */
     val shadow: Float = 0f,
-    /** LCD shadow shift, in dp, down and to the right. */
+    /** LCD shadow shift, in dp. */
     val shadowOffset: Float = 3f,
+    /** Direction the shadow falls, degrees clockwise from straight up (135 = down-right). */
+    val shadowAngle: Int = 135,
 )
 
 val LocalInk = staticCompositionLocalOf { InkPalette(Color(0xFFF2F2F2), Color(InkColors.DAY_INK), false) }
@@ -118,9 +120,10 @@ fun SdTheme(
     /** LCD shadow strength in percent, 0 = off. */
     shadow: Int = 0,
     shadowOffset: Int = 3,
+    shadowAngle: Int = 135,
     content: @Composable () -> Unit,
 ) {
-    val palette = remember(night, hue, saturation, brightness, shadow, shadowOffset) {
+    val palette = remember(night, hue, saturation, brightness, shadow, shadowOffset, shadowAngle) {
         InkPalette(
             paper = Color(InkColors.dim(InkColors.paper(night, hue, saturation), brightness)),
             ink = Color(InkColors.dim(InkColors.ink(night, hue, saturation), brightness)),
@@ -128,6 +131,7 @@ fun SdTheme(
             dim = if (brightness < 0) 1f else brightness.coerceIn(InkColors.MIN_BRIGHTNESS, 100) / 100f,
             shadow = shadow.coerceIn(0, 100) / 100f,
             shadowOffset = shadowOffset.toFloat(),
+            shadowAngle = shadowAngle,
         )
     }
     CompositionLocalProvider(LocalInk provides palette) {

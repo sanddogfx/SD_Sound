@@ -59,6 +59,7 @@ fun SettingsScreen(
     onLcdShadow: (Boolean) -> Unit = {},
     onLcdStrength: (Int) -> Unit = {},
     onLcdOffset: (Int) -> Unit = {},
+    onLcdAngle: (Int) -> Unit = {},
 ) {
     val p = palette
     Column(Modifier.fillMaxSize()) {
@@ -90,6 +91,10 @@ fun SettingsScreen(
                 LcdSlider(
                     stringResource(R.string.lcd_offset), stringResource(R.string.lcd_offset_value, settings.lcdOffset),
                     settings.lcdOffset, LcdShadow.MIN_OFFSET..LcdShadow.MAX_OFFSET, onLcdOffset,
+                )
+                LcdSlider(
+                    stringResource(R.string.lcd_angle), "${settings.lcdAngle}°",
+                    settings.lcdAngle, 0..359, onLcdAngle,
                 )
             }
 
