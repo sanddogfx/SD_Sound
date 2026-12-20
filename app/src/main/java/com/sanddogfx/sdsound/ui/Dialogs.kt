@@ -48,7 +48,7 @@ import com.sanddogfx.sdsound.playback.SessionCommands
 val InkDialogShape: Shape = RoundedCornerShape(18.dp)
 
 @Composable
-fun inkDialogModifier(): Modifier = Modifier.border(2.dp, palette.ink, InkDialogShape)
+fun inkDialogModifier(): Modifier = Modifier.lcdShadow().border(2.dp, palette.ink, InkDialogShape)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

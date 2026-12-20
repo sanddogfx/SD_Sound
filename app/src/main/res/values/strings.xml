@@ -155,4 +155,9 @@
     <string name="remove_from_recent">Remove from recent</string>
     <string name="recent_more">Show all (%d)</string>
     <string name="recent_less">Show less</string>
+    <string name="settings_lcd">Screen</string>
+    <string name="lcd_shadow">Shadow like an old LCD screen</string>
+    <string name="lcd_strength">Shadow strength</string>
+    <string name="lcd_offset">Shadow shift</string>
+    <string name="lcd_offset_value">%1$d dp</string>
 </resources>

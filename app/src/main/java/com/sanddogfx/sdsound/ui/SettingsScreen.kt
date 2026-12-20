@@ -24,6 +24,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.UpdateState
 import com.sanddogfx.sdsound.core.AppLanguage
+import com.sanddogfx.sdsound.core.LcdShadow
 import com.sanddogfx.sdsound.core.NavStyle
 import com.sanddogfx.sdsound.core.Settings
 import com.sanddogfx.sdsound.core.ThemeMode
@@ -50,6 +56,9 @@ fun SettingsScreen(
     onDownload: () -> Unit = {},
     onBacklight: () -> Unit = {},
     onNavStyle: (NavStyle) -> Unit = {},
+    onLcdShadow: (Boolean) -> Unit = {},
+    onLcdStrength: (Int) -> Unit = {},
+    onLcdOffset: (Int) -> Unit = {},
 ) {
     val p = palette
     Column(Modifier.fillMaxSize()) {
@@ -69,6 +78,19 @@ fun SettingsScreen(
             ) {
                 Icon(if (p.night) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, null, tint = p.ink)
                 Text(stringResource(R.string.backlight_setup), color = p.ink, fontWeight = FontWeight.SemiBold)
+            }
+
+            SectionTitle(stringResource(R.string.settings_lcd))
+            SwitchRow(stringResource(R.string.lcd_shadow), settings.lcdShadow, onLcdShadow)
+            if (settings.lcdShadow) {
+                LcdSlider(
+                    stringResource(R.string.lcd_strength), "${settings.lcdStrength}%",
+                    settings.lcdStrength, LcdShadow.MIN_STRENGTH..LcdShadow.MAX_STRENGTH, onLcdStrength,
+                )
+                LcdSlider(
+                    stringResource(R.string.lcd_offset), stringResource(R.string.lcd_offset_value, settings.lcdOffset),
+                    settings.lcdOffset, LcdShadow.MIN_OFFSET..LcdShadow.MAX_OFFSET, onLcdOffset,
+                )
             }
 
             SectionTitle(stringResource(R.string.settings_nav_style))
@@ -92,28 +114,7 @@ fun SettingsScreen(
             }
 
             SectionTitle(stringResource(R.string.settings_updates))
-            Row(
-                Modifier.fillMaxWidth()
-                    .toggleable(value = settings.autoUpdateCheck, onValueChange = onAutoUpdate, role = Role.Switch)
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.auto_check_updates), Modifier.weight(1f), fontSize = 16.sp, color = p.ink)
-                Switch(
-                    checked = settings.autoUpdateCheck,
-                    onCheckedChange = null,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = p.paper,
-                        checkedTrackColor = p.ink,
-                        checkedBorderColor = p.ink,
-                        checkedIconColor = p.ink,
-                        uncheckedThumbColor = p.ink,
-                        uncheckedTrackColor = p.paper,
-                        uncheckedBorderColor = p.ink,
-                        uncheckedIconColor = p.paper,
-                    ),
-                )
-            }
+            SwitchRow(stringResource(R.string.auto_check_updates), settings.autoUpdateCheck, onAutoUpdate)
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 when (update) {
                     is UpdateState.Available -> {
@@ -166,6 +167,57 @@ private fun DownloadButton(onClick: () -> Unit) {
     InkButton(onClick = onClick, strong = true) {
         Icon(Icons.Outlined.SystemUpdate, null, tint = p.ink)
         Text(stringResource(R.string.update_download), color = p.ink, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val p = palette
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value = checked, onValueChange = onChange, role = Role.Switch)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f), fontSize = 16.sp, color = p.ink)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = p.paper,
+                checkedTrackColor = p.ink,
+                checkedBorderColor = p.ink,
+                checkedIconColor = p.ink,
+                uncheckedThumbColor = p.ink,
+                uncheckedTrackColor = p.paper,
+                uncheckedBorderColor = p.ink,
+                uncheckedIconColor = p.paper,
+            ),
+        )
+    }
+}
+
+/** A whole-number slider with its label and value on one line above it. */
+@Composable
+private fun LcdSlider(label: String, valueText: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
+    val p = palette
+    var local by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.ink)
+            Text(valueText, fontSize = 15.sp, color = p.ink, style = tabular)
+        }
+        InkSlider(
+            value = local,
+            onValueChange = {
+                local = it
+                val v = it.roundToInt()
+                if (v != value) onChange(v)
+            },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            knob = 18.dp,
+            contentDescription = label,
+        )
     }
 }
 

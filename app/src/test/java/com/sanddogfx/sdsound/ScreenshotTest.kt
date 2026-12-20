@@ -113,8 +113,11 @@ class ScreenshotTest {
     ).associateBy { it.uri }
     private val subsFullState = PodcastsUiState(section = PodcastSection.SUBSCRIPTIONS, newItems = newItems)
 
-    private fun shot(name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1, content: @Composable () -> Unit) {
-        compose.setContent { SdTheme(dark, hue, saturation, brightness) { content() } }
+    private fun shot(
+        name: String, dark: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1,
+        shadow: Int = 0, content: @Composable () -> Unit,
+    ) {
+        compose.setContent { SdTheme(dark, hue, saturation, brightness, shadow = shadow) { content() } }
         compose.onRoot().captureRoboImage("build/screenshots/${name}_${if (dark) "dark" else "light"}.png")
     }
 
@@ -238,6 +241,16 @@ class ScreenshotTest {
 
     @Composable private fun settingsScreen() = AppScaffold(Tab.SETTINGS, player) {
         SettingsScreen(Settings(theme = ThemeMode.SYSTEM), UpdateState.UpToDate, "0.1.1")
+    }
+
+    // LCD shadow: every ink stroke casts a faint copy of itself, shifted down and right.
+    @Test fun lcd_player_light() = shot("26_lcd_player", false, shadow = 25) { playerScreen() }
+    @Test fun lcd_player_dark() = shot("26_lcd_player", true, shadow = 25) { playerScreen() }
+    @Test fun lcd_player_warm_light() = shot("27_lcd_player_warm", false, tinted.hue, tinted.saturation, shadow = 25) { playerScreen() }
+    @Test fun lcd_library_light() = shot("28_lcd_library", false, shadow = 25) { libraryScreen(library) }
+    @Test fun lcd_settings_light() = shot("29_lcd_settings", false, shadow = 25) { settingsScreen() }
+    @Test fun lcd_backlight_light() = shot("30_lcd_backlight", false, shadow = 25) {
+        BacklightPanel(night = false, settings = Settings(), actions = BacklightActions(), onDone = {})
     }
 
     // Bottom bar styles: icons with label, icons only, text only; plus narrow screen and big system font.

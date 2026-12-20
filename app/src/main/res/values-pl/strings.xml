@@ -150,4 +150,9 @@
     <string name="remove_from_recent">Usuń z ostatnich</string>
     <string name="recent_more">Pokaż wszystkie (%d)</string>
     <string name="recent_less">Zwiń</string>
+    <string name="settings_lcd">Ekran</string>
+    <string name="lcd_shadow">Cień jak na starym ekranie LCD</string>
+    <string name="lcd_strength">Siła cienia</string>
+    <string name="lcd_offset">Przesunięcie cienia</string>
+    <string name="lcd_offset_value">%1$d dp</string>
 </resources>

@@ -132,4 +132,21 @@ class CoreTest {
         SettingsStore(kv).update { it.copy(navStyle = NavStyle.TEXT) }
         assertEquals(NavStyle.TEXT, SettingsStore(kv).settings.value.navStyle)
     }
+
+    @Test fun lcdShadowPersistsAndClamps() {
+        val kv = InMemoryKeyValueStore()
+        val first = SettingsStore(kv).settings.value
+        assertEquals(true, first.lcdShadow)
+        assertEquals(LcdShadow.DEFAULT_STRENGTH, first.lcdStrength)
+        SettingsStore(kv).update { it.copy(lcdShadow = false, lcdStrength = 40, lcdOffset = 5) }
+        val again = SettingsStore(kv).settings.value
+        assertEquals(false, again.lcdShadow)
+        assertEquals(40, again.lcdStrength)
+        assertEquals(5, again.lcdOffset)
+        kv.putString("lcd_strength", "500")
+        kv.putString("lcd_offset", "-3")
+        val clamped = SettingsStore(kv).settings.value
+        assertEquals(LcdShadow.MAX_STRENGTH, clamped.lcdStrength)
+        assertEquals(LcdShadow.MIN_OFFSET, clamped.lcdOffset)
+    }
 }
