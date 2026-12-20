@@ -18,9 +18,10 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
-        // Only these languages. Ukrainian is intentionally excluded (also strips it from libraries).
+        // Only the app's own languages (keep in sync with AppLanguage and locales_config.xml).
+        // Also strips other languages from libraries, which keeps the APK small.
         @Suppress("DEPRECATION")
-        resourceConfigurations += listOf("en", "ru", "pl", "be")
+        resourceConfigurations += listOf("en", "be", "de", "es", "lt", "pl", "ru", "uk")
     }
 
     signingConfigs {

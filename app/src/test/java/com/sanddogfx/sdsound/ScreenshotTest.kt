@@ -168,6 +168,18 @@ class ScreenshotTest {
     @Config(qualifiers = "en-w320dp-h640dp-xhdpi")
     @Test fun player_narrow_en() = shot("19_player_narrow_en", true) { playerScreen() }
 
+    @Config(qualifiers = "uk-w320dp-h640dp-xhdpi")
+    @Test fun player_narrow_uk() = shot("19_player_narrow_uk", false) { playerScreen() }
+
+    @Config(qualifiers = "de-w320dp-h640dp-xhdpi")
+    @Test fun player_narrow_de() = shot("19_player_narrow_de", true) { playerScreen() }
+
+    @Config(qualifiers = "es-w320dp-h640dp-xhdpi")
+    @Test fun player_narrow_es() = shot("19_player_narrow_es", false) { playerScreen() }
+
+    @Config(qualifiers = "lt-w320dp-h640dp-xhdpi")
+    @Test fun player_narrow_lt() = shot("19_player_narrow_lt", true) { playerScreen() }
+
     @Test fun player_warm_light() = shot("8_player_warm", false, tinted.hue, tinted.saturation) { playerScreen() }
     @Test fun player_warm_dark() = shot("8_player_warm", true, tinted.hue, tinted.saturation) { playerScreen() }
     @Test fun player_dimmed_light() = shot("11_player_dim40", false, tinted.hue, tinted.saturation, 40) { playerScreen() }
@@ -245,6 +257,16 @@ class ScreenshotTest {
     @Test fun recent_be_narrow() = shot("25_recent_be_narrow", true) { libraryScreen(library) }
     @Config(qualifiers = "en-w320dp-h700dp-xxhdpi")
     @Test fun recent_en_narrow() = shot("25_recent_en_narrow", false) { libraryScreen(library) }
+    @Config(qualifiers = "de-w320dp-h700dp-xxhdpi")
+    @Test fun recent_de_narrow() = shot("25_recent_de_narrow", false) { libraryScreen(library) }
+    @Config(qualifiers = "lt-w320dp-h700dp-xxhdpi")
+    @Test fun recent_lt_narrow() = shot("25_recent_lt_narrow", true) { libraryScreen(library) }
+
+    // Language list: English, Belarusian second, then the rest by their own names. Tall so the list is visible.
+    @Config(qualifiers = "uk-w411dp-h1500dp-xxhdpi")
+    @Test fun settings_languages_uk() = shot("36_settings_languages_uk", false) { settingsScreen() }
+    @Config(qualifiers = "es-w411dp-h1500dp-xxhdpi")
+    @Test fun settings_languages_es() = shot("36_settings_languages_es", true) { settingsScreen() }
 
     @Composable private fun bookmarksScreen() = AppScaffold(Tab.BOOKMARKS, player) {
         BookmarksScreen(bookmarks)
@@ -279,6 +301,12 @@ class ScreenshotTest {
 
     @Config(qualifiers = "pl-w360dp-h780dp-xxhdpi")
     @Test fun nav_text_pl_narrow() = shot("22_nav_text_pl_narrow", false) { navShot(NavStyle.TEXT, Tab.PLAYER) }
+
+    @Config(qualifiers = "de-w360dp-h780dp-xxhdpi")
+    @Test fun nav_text_de_narrow() = shot("22_nav_text_de_narrow", false) { navShot(NavStyle.TEXT, Tab.PLAYER) }
+
+    @Config(qualifiers = "de-w320dp-h700dp-xxhdpi")
+    @Test fun nav_label_de_narrow() = shot("22_nav_label_de_narrow", false) { navShot(NavStyle.ICONS_LABEL) }
 
     @Config(qualifiers = "ru-w360dp-h780dp-xxhdpi", fontScale = 1.3f)
     @Test fun nav_label_bigfont() = shot("23_nav_label_bigfont", false) { navShot(NavStyle.ICONS_LABEL) }
