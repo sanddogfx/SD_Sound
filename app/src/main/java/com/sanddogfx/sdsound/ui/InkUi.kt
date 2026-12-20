@@ -37,6 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
@@ -193,56 +196,88 @@ fun InkSlider(
 }
 
 /**
- * Cover picture. Real covers are shown in greyscale (like an e-ink screen);
- * without a cover we draw a two-colour placeholder with the title.
+ * Cover picture. Real covers are shown in shades between the two colours: the darkest parts in the
+ * dark one (ink by day, the background at night) and the lightest in the light one, so the picture
+ * takes on the backlight tint. Without a cover we draw a two-colour placeholder with the title.
+ *
+ * [pages] adds that many "page edge" lines down-right of the cover, like the side of a thick book.
+ * They are separate strokes with a gap: they never touch the cover's outline and their ends stop
+ * short of the edges. The composable then takes [size] plus [pageRoom] for them.
  */
 @Composable
-fun InkCover(bitmap: ImageBitmap?, title: String, size: Dp, modifier: Modifier = Modifier) {
+fun InkCover(bitmap: ImageBitmap?, title: String, size: Dp, modifier: Modifier = Modifier, pages: Int = 0) {
     val p = palette
-    val shape = RoundedCornerShape(10.dp)
-    if (bitmap != null) {
-        val dim = p.dim
-        val grey = remember(dim) {
-            // Greyscale, darkened like the rest of the screen by the app backlight.
-            val r = 0.2126f * dim
-            val g = 0.7152f * dim
-            val b = 0.0722f * dim
-            ColorFilter.colorMatrix(
-                ColorMatrix(
-                    floatArrayOf(
-                        r, g, b, 0f, 0f,
-                        r, g, b, 0f, 0f,
-                        r, g, b, 0f, 0f,
-                        0f, 0f, 0f, 1f, 0f,
-                    ),
-                ),
+    val shape = RoundedCornerShape(CoverCorner)
+    val extra = pageRoom(pages)
+    Box(modifier.size(size + extra)) {
+        if (pages > 0) {
+            Canvas(Modifier.matchParentSize()) {
+                val s = size.toPx()
+                val step = PageStep.toPx()
+                val sw = 1.5.dp.toPx()
+                val r = CoverCorner.toPx()
+                val gap = 8.dp.toPx()
+                for (i in 1..pages) {
+                    val d = i * step
+                    val edge = s + d - sw / 2
+                    val path = Path().apply {
+                        moveTo(edge, r + d + gap)
+                        lineTo(edge, edge - r)
+                        arcTo(Rect(edge - 2 * r, edge - 2 * r, edge, edge), 0f, 90f, false)
+                        lineTo(r + d + gap, edge)
+                    }
+                    drawPath(path, p.ink, style = Stroke(width = sw, cap = StrokeCap.Round))
+                }
+            }
+        }
+        if (bitmap != null) {
+            val dark = if (p.night) p.paper else p.ink
+            val light = if (p.night) p.ink else p.paper
+            val tint = remember(dark, light) { ColorFilter.colorMatrix(ColorMatrix(coverMatrix(dark, light))) }
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = tint,
+                modifier = Modifier.size(size).clip(shape).border(1.5.dp, p.ink, shape),
             )
-        }
-        Image(
-            bitmap = bitmap,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            colorFilter = grey,
-            modifier = modifier.size(size).clip(shape).border(1.5.dp, p.ink, shape),
-        )
-        return
-    }
-    Box(modifier.size(size).clip(shape).background(p.ink)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = this.size.width
-            drawCircle(p.paper, radius = w * 0.39f, center = Offset(w * 0.83f, w * 0.83f), style = Stroke(width = (w / 60f).coerceAtLeast(2f)))
-            drawCircle(p.paper, radius = w * 0.25f, center = Offset(w * 0.83f, w * 0.83f))
-        }
-        Column(Modifier.padding(size / 12)) {
-            Text(
-                title.uppercase(),
-                color = p.paper,
-                fontWeight = FontWeight.Bold,
-                fontSize = (size.value / 11f).sp,
-                lineHeight = (size.value / 9.5f).sp,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+        } else {
+            Box(Modifier.size(size).clip(shape).background(p.ink)) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = this.size.width
+                    drawCircle(p.paper, radius = w * 0.39f, center = Offset(w * 0.83f, w * 0.83f), style = Stroke(width = (w / 60f).coerceAtLeast(2f)))
+                    drawCircle(p.paper, radius = w * 0.25f, center = Offset(w * 0.83f, w * 0.83f))
+                }
+                Column(Modifier.padding(size / 12)) {
+                    Text(
+                        title.uppercase(),
+                        color = p.paper,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = (size.value / 11f).sp,
+                        lineHeight = (size.value / 9.5f).sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
+}
+
+private val CoverCorner = 10.dp
+private val PageStep = 4.5.dp
+
+/** Space the page lines of [pages] take right of and below the cover. */
+fun pageRoom(pages: Int): Dp = PageStep * pages.coerceAtLeast(0) + if (pages > 0) 1.dp else 0.dp
+
+/**
+ * Colour matrix that turns a picture into shades between [dark] and [light]:
+ * brightness (Rec. 709 luma) 0 gives [dark], 1 gives [light].
+ */
+internal fun coverMatrix(dark: Color, light: Color): FloatArray {
+    fun row(d: Float, l: Float): FloatArray {
+        val k = l - d
+        return floatArrayOf(0.2126f * k, 0.7152f * k, 0.0722f * k, 0f, d * 255f)
+    }
+    return row(dark.red, light.red) + row(dark.green, light.green) + row(dark.blue, light.blue) + floatArrayOf(0f, 0f, 0f, 1f, 0f)
 }

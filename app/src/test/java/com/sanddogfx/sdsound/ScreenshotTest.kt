@@ -1,5 +1,11 @@
 package com.sanddogfx.sdsound
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -225,11 +231,42 @@ class ScreenshotTest {
         )
     }
 
-    @Composable private fun playerScreen(showBookmarks: Boolean = false, scrub: Pair<Float, Int>? = null) = AppScaffold(Tab.PLAYER, player) {
-        PlayerScreen(player, bookmarks.filter { it.mediaUri == player.mediaId }, now, initiallyShowBookmarks = showBookmarks, previewScrub = scrub)
+    @Composable private fun playerScreen(
+        showBookmarks: Boolean = false,
+        scrub: Pair<Float, Int>? = null,
+        state: PlayerUiState = player,
+        cover: ImageBitmap? = null,
+    ) = AppScaffold(Tab.PLAYER, state) {
+        PlayerScreen(state, bookmarks.filter { it.mediaUri == state.mediaId }, now, cover = cover, initiallyShowBookmarks = showBookmarks, previewScrub = scrub)
     }
 
     // Fine scrubbing: the time bubble with the slow-down mode, and the hint at normal speed.
+    /** A colourful stand-in for a real cover: sky gradient, sun, hills. */
+    private val testCover: ImageBitmap by lazy {
+        val img = ImageBitmap(300, 300)
+        val c = androidx.compose.ui.graphics.Canvas(img)
+        val paint = Paint()
+        paint.shader = LinearGradientShader(Offset.Zero, Offset(0f, 300f), listOf(Color(0xFF1F2B6E), Color(0xFFC8506A), Color(0xFFF39A4B), Color(0xFFF8D98A)))
+        c.drawRect(0f, 0f, 300f, 300f, paint)
+        paint.shader = null
+        paint.color = Color(0xFFFFF3C4)
+        c.drawCircle(Offset(150f, 190f), 52f, paint)
+        paint.color = Color(0xFF3D1D3F)
+        c.drawPath(Path().apply { moveTo(0f, 300f); lineTo(0f, 220f); lineTo(90f, 175f); lineTo(170f, 230f); lineTo(240f, 190f); lineTo(300f, 215f); lineTo(300f, 300f); close() }, paint)
+        paint.color = Color(0xFF14091A)
+        c.drawRect(0f, 262f, 300f, 300f, paint)
+        img
+    }
+    private val podcast = player.copy(mediaId = "https://x.test/812.mp3", title = "Выпуск 812: Новости недели", durationMs = 5_400_000, index = 0, count = 3)
+
+    // Book of 32 × 40 min ≈ 21 h: four page lines. Podcast: one 1.5 h episode, one line.
+    @Test fun cover_book_light() = shot("36_cover_book", false) { playerScreen(cover = testCover) }
+    @Test fun cover_book_dark() = shot("36_cover_book", true) { playerScreen(cover = testCover) }
+    @Test fun cover_book_tinted_light() = shot("37_cover_tinted", false, tinted.hue, tinted.saturation, shadow = 15) { playerScreen(cover = testCover) }
+    @Test fun cover_book_tinted_dark() = shot("37_cover_tinted", true, 30, 80, shadow = 15) { playerScreen(cover = testCover) }
+    @Test fun cover_podcast_light() = shot("38_cover_podcast", false) { playerScreen(state = podcast, cover = testCover) }
+    @Test fun cover_short_light() = shot("39_cover_short", false) { playerScreen(state = player.copy(count = 1)) }
+
     @Test fun scrub_fine_light() = shot("33_scrub_fine", false) { playerScreen(scrub = 0.42f to 4) }
     @Test fun scrub_fine_dark() = shot("33_scrub_fine", true) { playerScreen(scrub = 0.42f to 4) }
     @Test fun scrub_hint_light() = shot("34_scrub_hint", false) { playerScreen(scrub = 0.42f to 1) }

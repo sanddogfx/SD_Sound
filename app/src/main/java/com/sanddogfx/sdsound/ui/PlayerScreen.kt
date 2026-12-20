@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.sanddogfx.sdsound.PlayerUiState
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.Bookmark
+import com.sanddogfx.sdsound.core.BookThickness
 import com.sanddogfx.sdsound.core.PlaybackSpeeds
 import com.sanddogfx.sdsound.core.SeekSteps
 import com.sanddogfx.sdsound.core.TimeFormat
@@ -104,14 +106,18 @@ fun PlayerScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         // Cover, titles and the big clock; the bookmark list opens over them.
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val coverSize = (maxHeight - 150.dp).coerceIn(0.dp, 220.dp)
+            // Page lines for long books; podcasts (web links) count only their own episode.
+            val isBook = state.mediaId?.startsWith("http") == false
+            val pages = BookThickness.pages(if (isBook) BookThickness.estimateTotal(state.durationMs, state.count) else state.durationMs)
+            val coverSize = (maxHeight - 150.dp - pageRoom(pages)).coerceIn(0.dp, 220.dp)
             Column(
                 Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 if (coverSize >= 72.dp) {
-                    InkCover(cover, state.title, coverSize)
+                    // Moved right by half the page lines so the cover itself stays centred.
+                    InkCover(cover, state.title, coverSize, Modifier.offset(x = pageRoom(pages) / 2), pages = pages)
                     Spacer(Modifier.height(14.dp))
                 }
                 if (state.count > 1) {
