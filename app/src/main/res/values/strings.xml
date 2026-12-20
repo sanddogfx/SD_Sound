@@ -161,4 +161,7 @@
     <string name="lcd_offset">Shadow shift</string>
     <string name="lcd_offset_value">%1$d dp</string>
     <string name="lcd_angle">Shadow angle</string>
+    <string name="scrub_fine">fine ×%d</string>
+    <string name="scrub_hint">↓ finer</string>
+    <string name="scrub_position">Position in file. Slide down while dragging for finer steps</string>
 </resources>

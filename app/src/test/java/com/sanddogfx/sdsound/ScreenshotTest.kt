@@ -213,9 +213,20 @@ class ScreenshotTest {
         )
     }
 
-    @Composable private fun playerScreen(showBookmarks: Boolean = false) = AppScaffold(Tab.PLAYER, player) {
-        PlayerScreen(player, bookmarks.filter { it.mediaUri == player.mediaId }, now, initiallyShowBookmarks = showBookmarks)
+    @Composable private fun playerScreen(showBookmarks: Boolean = false, scrub: Pair<Float, Int>? = null) = AppScaffold(Tab.PLAYER, player) {
+        PlayerScreen(player, bookmarks.filter { it.mediaUri == player.mediaId }, now, initiallyShowBookmarks = showBookmarks, previewScrub = scrub)
     }
+
+    // Fine scrubbing: the time bubble with the slow-down mode, and the hint at normal speed.
+    @Test fun scrub_fine_light() = shot("33_scrub_fine", false) { playerScreen(scrub = 0.42f to 4) }
+    @Test fun scrub_fine_dark() = shot("33_scrub_fine", true) { playerScreen(scrub = 0.42f to 4) }
+    @Test fun scrub_hint_light() = shot("34_scrub_hint", false) { playerScreen(scrub = 0.42f to 1) }
+
+    @Config(qualifiers = "pl-w320dp-h640dp-xhdpi")
+    @Test fun scrub_fine_pl_narrow() = shot("35_scrub_fine_pl_narrow", false) { playerScreen(scrub = 0.97f to 16) }
+
+    @Config(qualifiers = "be-w320dp-h640dp-xhdpi")
+    @Test fun scrub_fine_be_narrow() = shot("35_scrub_fine_be_narrow", true) { playerScreen(scrub = 0.03f to 8) }
 
     @Composable private fun libraryScreen(state: LibraryUiState, expanded: Boolean = false) = AppScaffold(Tab.LIBRARY, player) {
         val empty = state.folders.isEmpty() && state.path.isEmpty() && state.lastSession == null

@@ -1,5 +1,14 @@
 package com.sanddogfx.sdsound.ui
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.onClick
+import com.sanddogfx.sdsound.core.HoldSeek
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,13 +89,14 @@ fun PlayerScreen(
     onEditBookmark: (Bookmark) -> Unit = {},
     onOpenQueue: () -> Unit = {},
     initiallyShowBookmarks: Boolean = false,
+    previewScrub: Pair<Float, Int>? = null,
 ) {
     if (!state.hasMedia) {
         EmptyState(Icons.Outlined.Headphones, stringResource(R.string.player_nothing), stringResource(R.string.player_nothing_hint))
         return
     }
     val p = palette
-    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var dragFraction by remember { mutableStateOf(previewScrub?.first) }
     var showList by rememberSaveable { mutableStateOf(initiallyShowBookmarks) }
     val duration = state.durationMs.coerceAtLeast(1)
     val shownPos = dragFraction?.let { (it * duration).toLong() } ?: state.positionMs
@@ -146,7 +156,7 @@ fun PlayerScreen(
         BookmarksToggle(bookmarks.size, showList) { showList = !showList }
         Spacer(Modifier.height(18.dp))
 
-        InkSlider(
+        InkScrubber(
             value = dragFraction ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f),
             onValueChange = { dragFraction = it },
             onValueChangeFinished = {
@@ -154,7 +164,20 @@ fun PlayerScreen(
                 dragFraction = null
             },
             markers = bookmarks.map { it.positionMs.toFloat() / duration },
-            bubble = { Text(TimeFormat.format(shownPos), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.ink, style = tabular) },
+            contentDescription = stringResource(R.string.scrub_position),
+            previewFactor = previewScrub?.second,
+            bubble = { factor ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(TimeFormat.format(shownPos), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.ink, style = tabular)
+                    Text(
+                        if (factor > 1) stringResource(R.string.scrub_fine, factor) else stringResource(R.string.scrub_hint),
+                        fontSize = 12.sp,
+                        fontWeight = if (factor > 1) FontWeight.Bold else FontWeight.Normal,
+                        color = p.ink,
+                        maxLines = 1,
+                    )
+                }
+            },
         )
         Row(Modifier.fillMaxWidth()) {
             Text(TimeFormat.format(0), fontSize = 14.sp, color = p.ink, style = tabular, modifier = Modifier.weight(1f))
@@ -166,8 +189,8 @@ fun PlayerScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SeekButton("−30", stringResource(R.string.rewind_30)) { onSeekBy(-SeekSteps.LONG_MS) }
-            SeekButton("−10", stringResource(R.string.rewind_10)) { onSeekBy(-SeekSteps.SHORT_MS) }
+            SeekButton("−30", stringResource(R.string.rewind_30), -SeekSteps.LONG_MS, onSeekBy)
+            SeekButton("−10", stringResource(R.string.rewind_10), -SeekSteps.SHORT_MS, onSeekBy)
             Box(
                 Modifier.size(76.dp).clip(CircleShape).border(2.5.dp, p.ink, CircleShape)
                     .clickable(role = Role.Button, onClick = onTogglePlay),
@@ -180,8 +203,8 @@ fun PlayerScreen(
                     modifier = Modifier.size(38.dp),
                 )
             }
-            SeekButton("+10", stringResource(R.string.forward_10)) { onSeekBy(SeekSteps.SHORT_MS) }
-            SeekButton("+30", stringResource(R.string.forward_30)) { onSeekBy(SeekSteps.LONG_MS) }
+            SeekButton("+10", stringResource(R.string.forward_10), SeekSteps.SHORT_MS, onSeekBy)
+            SeekButton("+30", stringResource(R.string.forward_30), SeekSteps.LONG_MS, onSeekBy)
         }
 
         // Speed and sleep timer.
@@ -243,11 +266,38 @@ fun PlayerScreen(
     }
 }
 
+/**
+ * Tap: one step. Hold: keeps seeking, and the steps grow the longer it is held ([HoldSeek]).
+ */
 @Composable
-private fun SeekButton(label: String, description: String, onClick: () -> Unit) {
+private fun SeekButton(label: String, description: String, stepMs: Long, onSeekBy: (Long) -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    var repeated by remember { mutableStateOf(false) }
+    val seek by rememberUpdatedState(onSeekBy)
+    LaunchedEffect(pressed) {
+        if (!pressed) return@LaunchedEffect
+        repeated = false
+        delay(HoldSeek.START_MS)
+        repeated = true
+        var held = 0L
+        while (isActive) {
+            seek(if (stepMs < 0) -HoldSeek.step(-stepMs, held) else HoldSeek.step(stepMs, held))
+            delay(HoldSeek.TICK_MS)
+            held += HoldSeek.TICK_MS
+        }
+    }
     Box(
-        Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onClick)
-            .clearAndSetSemantics { contentDescription = description; role = Role.Button },
+        Modifier.size(56.dp).clip(CircleShape)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current) {
+                // A hold already seeked; the release must not add one more step.
+                if (!repeated) seek(stepMs)
+            }
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick { seek(stepMs); true }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text(label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = palette.ink, style = tabular)

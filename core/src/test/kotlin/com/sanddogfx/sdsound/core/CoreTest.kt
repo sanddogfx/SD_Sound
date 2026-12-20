@@ -98,6 +98,26 @@ class CoreTest {
         assertEquals(60_000, SeekSteps.target(50_000, 30_000, 60_000))
     }
 
+    @Test fun fineScrub() {
+        assertEquals(1, FineScrub.factor(-50f))
+        assertEquals(1, FineScrub.factor(39f))
+        assertEquals(2, FineScrub.factor(40f))
+        assertEquals(4, FineScrub.factor(85f))
+        assertEquals(8, FineScrub.factor(130f))
+        assertEquals(16, FineScrub.factor(500f))
+        assertEquals(0.6f, FineScrub.move(0.5f, 100f, 1000f, 1), 1e-6f)
+        assertEquals(0.525f, FineScrub.move(0.5f, 100f, 1000f, 4), 1e-6f)
+        assertEquals(0f, FineScrub.move(0.01f, -500f, 1000f, 1), 1e-6f)
+        assertEquals(1f, FineScrub.move(0.99f, 500f, 1000f, 1), 1e-6f)
+    }
+
+    @Test fun holdSeek() {
+        assertEquals(10_000, HoldSeek.step(10_000, 0))
+        assertEquals(60_000, HoldSeek.step(30_000, 2_000))
+        assertEquals(40_000, HoldSeek.step(10_000, 4_000))
+        assertEquals(240_000, HoldSeek.step(30_000, 60_000))
+    }
+
     @Test fun inkColors() {
         assertEquals(0xFFFF0000.toInt(), InkColors.hsl(0f, 1f, 0.5f))
         assertEquals(0xFF00FF00.toInt(), InkColors.hsl(120f, 1f, 0.5f))
