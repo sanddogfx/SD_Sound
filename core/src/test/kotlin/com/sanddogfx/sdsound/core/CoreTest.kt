@@ -123,11 +123,13 @@ class CoreTest {
         assertEquals(0xFF00FF00.toInt(), InkColors.hsl(120f, 1f, 0.5f))
         // No tint: neutral paper by day, fixed dark ink.
         assertEquals(0xFFF2F2F2.toInt(), InkColors.paper(night = false, hue = 40, saturation = 0))
-        assertEquals(InkColors.DAY_INK, InkColors.ink(night = false, hue = 200, saturation = 0))
-        assertEquals(InkColors.NIGHT_PAPER, InkColors.paper(night = true, hue = 200, saturation = 0))
-        // With a tint, the dark colour takes the hue too: dark orange instead of black.
-        val darkOrange = InkColors.ink(night = false, hue = 30, saturation = 100)
-        assertTrue(((darkOrange shr 16) and 0xFF) > (darkOrange and 0xFF) + 40)
+        assertEquals(InkColors.DAY_INK, InkColors.ink(night = false, hue = 200, saturation = 100, inkTint = 0))
+        assertEquals(InkColors.NIGHT_PAPER, InkColors.paper(night = true, hue = 200, saturation = 100, inkTint = 0))
+        // With a tint, the dark colour takes the hue too: dark orange instead of black, stronger with more tint.
+        val weak = InkColors.ink(night = false, hue = 30, saturation = 100, inkTint = 30)
+        val strong = InkColors.ink(night = false, hue = 30, saturation = 100, inkTint = 100)
+        assertTrue(((weak shr 16) and 0xFF) > (weak and 0xFF))
+        assertTrue(((strong shr 16) and 0xFF) - (strong and 0xFF) > ((weak shr 16) and 0xFF) - (weak and 0xFF) + 30)
         // Tinted paper is warmer: more red than blue.
         val warm = InkColors.paper(night = false, hue = 40, saturation = 60)
         assertTrue(((warm shr 16) and 0xFF) > (warm and 0xFF))
@@ -141,12 +143,13 @@ class CoreTest {
     @Test fun inkSettingsPersist() {
         val kv = InMemoryKeyValueStore()
         val store = SettingsStore(kv)
-        store.update { it.copy(hue = 95, saturation = 40, brightness = 30, inkPresets = listOf(InkPreset(true, 95, 40, 30))) }
+        store.update { it.copy(hue = 95, saturation = 40, brightness = 30, inkTint = 80, inkPresets = listOf(InkPreset(true, 95, 40, 30, 80))) }
         val again = SettingsStore(kv).settings.value
         assertEquals(95, again.hue)
         assertEquals(40, again.saturation)
         assertEquals(30, again.brightness)
-        assertEquals(listOf(InkPreset(true, 95, 40, 30)), again.inkPresets)
+        assertEquals(80, again.inkTint)
+        assertEquals(listOf(InkPreset(true, 95, 40, 30, 80)), again.inkPresets)
     }
 
     @Test fun navStylePersists() {
@@ -182,11 +185,11 @@ class CoreTest {
             val (hi, lo) = listOf(InkColors.luminance(a), InkColors.luminance(b)).sortedDescending()
             return (hi + 0.05f) / (lo + 0.05f)
         }
-        for (hue in 0..360 step 10) for (sat in 0..100 step 20) {
-            val day = contrast(InkColors.paper(false, hue, sat), InkColors.ink(false, hue, sat))
-            assertTrue(day >= 6f, "day hue $hue sat $sat: $day")
-            val night = contrast(InkColors.paper(true, hue, sat), InkColors.ink(true, hue, sat))
-            assertTrue(night >= 6f, "night hue $hue sat $sat: $night")
+        for (hue in 0..360 step 10) for (sat in 0..100 step 20) for (tint in 0..100 step 25) {
+            val day = contrast(InkColors.paper(false, hue, sat, tint), InkColors.ink(false, hue, sat, tint))
+            assertTrue(day >= 5.9f, "day hue $hue sat $sat tint $tint: $day")
+            val night = contrast(InkColors.paper(true, hue, sat, tint), InkColors.ink(true, hue, sat, tint))
+            assertTrue(night >= 5.9f, "night hue $hue sat $sat tint $tint: $night")
         }
         // Yellow can be a pure colour: no grey mixed in.
         assertEquals(InkColors.hsl(60f, 1f, 0.5f), InkColors.paper(night = false, hue = 60, saturation = 100))

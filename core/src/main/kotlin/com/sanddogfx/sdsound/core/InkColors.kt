@@ -19,23 +19,50 @@ object InkColors {
      * (the most vivid), but never so low that the text loses contrast: dark hues such as blue
      * stay lighter than bright ones such as yellow.
      */
-    fun paper(night: Boolean, hue: Int, saturation: Int): Int {
-        if (night) return dark(hue, saturation, base = 0.051f)
+    fun paper(night: Boolean, hue: Int, saturation: Int, inkTint: Int = DEFAULT_INK_TINT): Int {
+        if (night) return dark(hue, inkTint, base = 0.051f, light = tinted(hue, saturation, startLightness = 0.88f))
         return tinted(hue, saturation, startLightness = 0.95f)
     }
 
-    fun ink(night: Boolean, hue: Int, saturation: Int): Int {
-        if (!night) return dark(hue, saturation, base = 0.067f)
+    fun ink(night: Boolean, hue: Int, saturation: Int, inkTint: Int = DEFAULT_INK_TINT): Int {
+        if (!night) return dark(hue, inkTint, base = 0.067f, light = tinted(hue, saturation, startLightness = 0.95f))
         return tinted(hue, saturation, startLightness = 0.88f)
     }
 
+    /** How strongly the dark colour takes the hue, 0..100 (0 = neutral black). */
+    const val DEFAULT_INK_TINT = 30
+
+    /** Contrast the dark colour always keeps against the light one. */
+    private const val MIN_DARK_CONTRAST = 6f
+
     /**
-     * The dark colour takes the backlight's hue too, like the crystals of an old handheld LCD:
-     * with orange paper the text is a very dark orange, not black. Neutral at saturation 0.
+     * The dark colour (ink by day, background at night) in the backlight's hue, like the crystals of
+     * an old handheld LCD: with orange paper the text is a dark orange, not black. [inkTint] sets how
+     * strongly: 0 is neutral black; higher is more saturated and a bit lighter, but never below
+     * [MIN_DARK_CONTRAST] against [light].
      */
-    private fun dark(hue: Int, saturation: Int, base: Float): Int {
-        val s = saturation.coerceIn(0, 100) / 100f
-        return hsl(hue.toFloat(), s, base + 0.05f * s)
+    private fun dark(hue: Int, inkTint: Int, base: Float, light: Int): Int {
+        val t = inkTint.coerceIn(0, 100) / 100f
+        if (t == 0f) return hsl(0f, 0f, base)
+        val h = hue.toFloat()
+        // Lightest allowed lightness for this hue and tint; contrast only drops as lightness grows.
+        var lo = base
+        var hi = 0.35f
+        if (contrast(light, hsl(h, t, hi)) < MIN_DARK_CONTRAST) {
+            repeat(20) {
+                val mid = (lo + hi) / 2f
+                if (contrast(light, hsl(h, t, mid)) >= MIN_DARK_CONTRAST) lo = mid else hi = mid
+            }
+            hi = lo
+        }
+        return hsl(h, t, base + (hi - base) * t)
+    }
+
+    /** WCAG contrast ratio of two opaque colours, 1..21. */
+    fun contrast(a: Int, b: Int): Float {
+        val x = luminance(a)
+        val y = luminance(b)
+        return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
     }
 
     /** Lowest relative luminance of the tinted colour: about 8:1 contrast against the near-black one. */

@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
             }
             SdTheme(
                 dark, settings.hue, settings.saturation, settings.brightness,
+                inkTint = settings.inkTint,
                 shadow = if (settings.lcdShadow) settings.lcdStrength else 0,
                 shadowOffset = settings.lcdOffset,
                 shadowAngle = settings.lcdAngle,
@@ -270,6 +271,7 @@ class MainActivity : AppCompatActivity() {
                     onHue = vm::setHue,
                     onSaturation = vm::setSaturation,
                     onBrightness = vm::setBrightness,
+                    onInkTint = vm::setInkTint,
                     onSavePreset = { vm.savePreset(dark) },
                     onApplyPreset = vm::applyPreset,
                     onDeletePreset = vm::deletePreset,

@@ -159,4 +159,6 @@
     <string name="scrub_fine">дакладна ×%d</string>
     <string name="scrub_hint">↓ дакладней</string>
     <string name="scrub_position">Месца ў файле. Пры перацягванні адвядзіце палец уніз для дакладнай перамоткі</string>
+    <string name="ink_tint_day">Чарніла ў тон</string>
+    <string name="ink_tint_night">Фон у тон</string>
 </resources>

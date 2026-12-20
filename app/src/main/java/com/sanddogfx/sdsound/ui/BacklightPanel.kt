@@ -53,6 +53,7 @@ class BacklightActions(
     val onHue: (Int) -> Unit = {},
     val onSaturation: (Int) -> Unit = {},
     val onBrightness: (Int) -> Unit = {},
+    val onInkTint: (Int) -> Unit = {},
     val onSavePreset: () -> Unit = {},
     val onApplyPreset: (InkPreset) -> Unit = {},
     val onDeletePreset: (InkPreset) -> Unit = {},
@@ -138,6 +139,14 @@ fun BacklightPanel(
             range = 0f..100f,
         ) { actions.onSaturation(it.roundToInt()) }
 
+        // How strongly the dark colour (ink by day, background at night) takes the hue, like an old LCD.
+        PanelSlider(
+            label = stringResource(if (night) R.string.ink_tint_night else R.string.ink_tint_day),
+            valueText = "${settings.inkTint}%",
+            value = settings.inkTint.toFloat(),
+            range = 0f..100f,
+        ) { actions.onInkTint(it.roundToInt()) }
+
         val level = if (settings.brightness < 0) 100 else settings.brightness.coerceIn(InkColors.MIN_BRIGHTNESS, 100)
         PanelSlider(
             label = stringResource(R.string.brightness),
@@ -159,7 +168,8 @@ fun BacklightPanel(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 settings.inkPresets.forEachIndexed { i, preset ->
                     val active = preset.night == night && preset.hue == settings.hue &&
-                        preset.saturation == settings.saturation && preset.brightness == settings.brightness
+                        preset.saturation == settings.saturation && preset.brightness == settings.brightness &&
+                        preset.inkTint == settings.inkTint
                     val mode = stringResource(if (preset.night) R.string.mode_night else R.string.mode_day).lowercase()
                     InkButton(
                         onClick = { actions.onApplyPreset(preset) },

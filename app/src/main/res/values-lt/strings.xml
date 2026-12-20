@@ -159,4 +159,6 @@
     <string name="scrub_fine">tiksliai ×%d</string>
     <string name="scrub_hint">↓ tiksliau</string>
     <string name="scrub_position">Vieta faile. Vilkdami braukite žemyn, kad žingsniai būtų smulkesni</string>
+    <string name="ink_tint_day">Rašalas atspalvyje</string>
+    <string name="ink_tint_night">Fonas atspalvyje</string>
 </resources>
