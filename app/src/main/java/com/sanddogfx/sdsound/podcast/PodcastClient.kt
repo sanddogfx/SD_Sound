@@ -42,7 +42,7 @@ class PodcastClient {
                 connectTimeout = 15_000
                 readTimeout = 20_000
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "SD_Sound-Android")
+                setRequestProperty("User-Agent", "Vodhuk-Android")
                 setRequestProperty("Accept", "application/json, application/rss+xml, application/xml, text/xml, */*")
             }
             try {

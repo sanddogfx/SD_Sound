@@ -1,4 +1,6 @@
-# SD_Sound
+# Vodhuk
+
+Vodhuk (Belarusian «водгук», echo) — formerly SD_Sound.
 
 Android audio player for audiobooks, podcasts and music, with bookmarks.
 
@@ -11,7 +13,7 @@ Android audio player for audiobooks, podcasts and music, with bookmarks.
 
 ## Install
 
-Download the latest `SD_Sound-*.apk` from [Releases](https://github.com/sanddogfx/SD_Sound/releases/latest)
+Download the latest `Vodhuk-*.apk` from [Releases](https://github.com/sanddogfx/SD_Sound/releases/latest)
 and open it on the phone. Later updates: Settings → Check for updates.
 
 ## Structure

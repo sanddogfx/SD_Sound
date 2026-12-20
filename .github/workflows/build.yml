@@ -88,7 +88,7 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease -PbuildNumber=$BUILD_NUMBER --stacktrace
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/SD_Sound-0.1.$BUILD_NUMBER.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/Vodhuk-0.1.$BUILD_NUMBER.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -104,4 +104,4 @@ jobs:
           (cd app/build/screenshots && zip -q -r "$GITHUB_WORKSPACE/dist/screenshots.zip" .)
           git log -1 --pretty=%B > notes.txt
           gh release create "v0.1.$BUILD_NUMBER" dist/*.apk dist/screenshots.zip \
-            --title "SD_Sound 0.1.$BUILD_NUMBER" --notes-file notes.txt --target "$GITHUB_SHA"
+            --title "Vodhuk 0.1.$BUILD_NUMBER" --notes-file notes.txt --target "$GITHUB_SHA"

@@ -1,6 +1,11 @@
 package com.sanddogfx.sdsound.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -132,7 +137,7 @@ private fun HeaderBar(night: Boolean, onBacklight: () -> Unit) {
         Modifier.fillMaxWidth().background(p.paper).statusBarsPadding().padding(start = 20.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("SD_Sound", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.ink, modifier = Modifier.weight(1f))
+        Wordmark(p.ink, p.paper, Modifier.weight(1f))
         Row(
             Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.backlight), onClick = onBacklight)
@@ -263,4 +268,27 @@ private fun MiniPlayer(player: PlayerUiState, onOpen: () -> Unit, onTogglePlay: 
             }
         }
     }
+}
+
+/** Each next letter of the name is paler (ink → paper), like a fading echo: «водгук». */
+private val WORDMARK_STEPS = floatArrayOf(1f, 0.78f, 0.6f, 0.45f, 0.32f, 0.2f)
+
+@Composable
+private fun Wordmark(ink: Color, paper: Color, modifier: Modifier = Modifier) {
+    val word = "vodhuk"
+    val text = remember(ink, paper) {
+        buildAnnotatedString {
+            word.forEachIndexed { i, c ->
+                withStyle(SpanStyle(color = lerp(paper, ink, WORDMARK_STEPS[i.coerceAtMost(WORDMARK_STEPS.lastIndex)]))) { append(c) }
+            }
+        }
+    }
+    Text(
+        text,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.02).em,
+        maxLines = 1,
+        modifier = modifier.semantics { contentDescription = "Vodhuk" },
+    )
 }

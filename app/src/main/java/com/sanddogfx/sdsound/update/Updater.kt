@@ -22,7 +22,7 @@ class Updater(private val context: Context) {
             connectTimeout = 15_000
             readTimeout = 15_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "SD_Sound-Android")
+            setRequestProperty("User-Agent", "Vodhuk-Android")
         }
         try {
             if (conn.responseCode == 404) return@withContext null // no releases yet
@@ -37,7 +37,7 @@ class Updater(private val context: Context) {
     suspend fun download(info: UpdateInfo, onProgress: (Int) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val target = File(dir, "SD_Sound-${info.version}.apk")
+        val target = File(dir, "Vodhuk-${info.version}.apk")
         var url = URL(info.apkUrl)
         var conn: HttpURLConnection
         var redirects = 0
@@ -46,7 +46,7 @@ class Updater(private val context: Context) {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "SD_Sound-Android")
+                setRequestProperty("User-Agent", "Vodhuk-Android")
             }
             val code = conn.responseCode
             if (code in 300..399 && redirects < 5) {

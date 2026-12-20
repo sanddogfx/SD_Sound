@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">SD_Sound</string>
+    <string name="app_name" translatable="false">Vodhuk</string>
     <string name="lang_en" translatable="false">English</string>
     <string name="lang_ru" translatable="false">Русский</string>
     <string name="lang_pl" translatable="false">Polski</string>
@@ -67,7 +67,7 @@
     <string name="update_download">Download and install</string>
     <string name="update_downloading">Downloading… %d%%</string>
     <string name="update_error">Could not check for updates. Check the internet connection.</string>
-    <string name="update_install_permission">Allow SD_Sound to install updates on the next screen, then tap the button again.</string>
+    <string name="update_install_permission">Allow Vodhuk to install updates on the next screen, then tap the button again.</string>
     <string name="version">Version %s</string>
     <string name="queue_position">%1$d of %2$d</string>
     <string name="queue_title">Queue</string>

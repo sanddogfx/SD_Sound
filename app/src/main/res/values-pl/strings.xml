@@ -62,7 +62,7 @@
     <string name="update_download">Pobierz i zainstaluj</string>
     <string name="update_downloading">Pobieranie… %d%%</string>
     <string name="update_error">Nie udało się sprawdzić aktualizacji. Sprawdź połączenie z internetem.</string>
-    <string name="update_install_permission">Zezwól SD_Sound na instalowanie aktualizacji na następnym ekranie, potem naciśnij przycisk ponownie.</string>
+    <string name="update_install_permission">Zezwól Vodhuk na instalowanie aktualizacji na następnym ekranie, potem naciśnij przycisk ponownie.</string>
     <string name="version">Wersja %s</string>
     <string name="queue_position">%1$d z %2$d</string>
     <string name="queue_title">Kolejka</string>
