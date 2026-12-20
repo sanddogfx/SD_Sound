@@ -10,6 +10,8 @@ data class Podcast(
     val title: String,
     val author: String = "",
     val genre: String = "",
+    /** Cover picture address (Apple artwork or the feed's own image); empty when unknown. */
+    val artworkUrl: String = "",
 )
 
 @Serializable
@@ -22,9 +24,17 @@ data class Episode(
     /** Epoch millis, 0 when unknown. */
     val publishedAt: Long = 0,
     val summary: String = "",
+    /** The episode's own picture, or the podcast's after [Feed.withArtwork]; empty when unknown. */
+    val imageUrl: String = "",
 )
 
-data class Feed(val title: String, val author: String, val episodes: List<Episode>)
+data class Feed(val title: String, val author: String, val episodes: List<Episode>, val imageUrl: String = "") {
+    /** Gives every episode without its own picture the podcast's ([fallback] if the feed has none). */
+    fun withArtwork(fallback: String = ""): Feed {
+        val art = imageUrl.ifBlank { fallback }
+        return copy(episodes = episodes.map { it.copy(imageUrl = it.imageUrl.ifBlank { art }) })
+    }
+}
 
 /** Apple podcast categories (genre ids). Names live in the app's string resources, keyed by [key]. */
 enum class PodcastGenre(val id: Int, val key: String) {

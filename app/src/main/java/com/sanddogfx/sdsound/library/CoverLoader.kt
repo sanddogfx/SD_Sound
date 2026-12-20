@@ -6,18 +6,83 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
+import com.sanddogfx.sdsound.core.PodcastParsers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 
 /**
  * Finds a cover for an audio file: the picture embedded in the file, or an image
  * (cover.jpg, folder.jpg, …) lying next to it in the same folder.
  * Results are small (about [MAX_SIDE] px) and a few of them are kept in memory.
+ * Podcast covers come from the web ([loadUrl]); a small JPEG copy is kept in the app's cache folder,
+ * so each picture is downloaded once and the system may clear it when it needs space.
  */
-class CoverLoader(private val context: Context) {
+class CoverLoader private constructor(private val context: Context) {
     private val cache = object : LinkedHashMap<String, Bitmap?>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap?>?) = size > 6
     }
+
+    private val webCache = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 24
+    }
+
+    /** A podcast cover from the web, cached on disk. Null when it cannot be loaded (offline, bad address). */
+    suspend fun loadUrl(url: String): Bitmap? {
+        if (!url.startsWith("http", ignoreCase = true)) return null
+        val sized = PodcastParsers.artworkSize(url, WEB_SIDE)
+        synchronized(webCache) { webCache[sized]?.let { return it } }
+        val bitmap = withContext(Dispatchers.IO) {
+            val file = File(File(context.cacheDir, "covers").apply { mkdirs() }, sha1(sized) + ".jpg")
+            runCatching { if (file.length() > 0) BitmapFactory.decodeFile(file.path) else null }.getOrNull()
+                ?: runCatching { download(sized) }.getOrNull()?.also { b ->
+                    runCatching { file.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) } }.onFailure { file.delete() }
+                }
+        }
+        if (bitmap != null) synchronized(webCache) { webCache[sized] = bitmap }
+        return bitmap
+    }
+
+    private fun download(address: String): Bitmap? {
+        var url = URL(address)
+        repeat(4) {
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "Vodhuk-Android")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    url = URL(url, conn.getHeaderField("Location") ?: return null)
+                    return@repeat
+                }
+                if (code !in 200..299) return null
+                val out = ByteArrayOutputStream()
+                conn.inputStream.use { input ->
+                    val buf = ByteArray(16 * 1024)
+                    while (out.size() < MAX_DOWNLOAD) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                    }
+                }
+                if (out.size() >= MAX_DOWNLOAD) return null
+                return decode(out.toByteArray())
+            } finally {
+                conn.disconnect()
+            }
+        }
+        return null
+    }
+
+    private fun sha1(text: String): String =
+        MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     suspend fun load(mediaUri: String): Bitmap? {
         synchronized(cache) { if (cache.containsKey(mediaUri)) return cache[mediaUri] }
@@ -87,9 +152,17 @@ class CoverLoader(private val context: Context) {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
-    private companion object {
-        const val MAX_SIDE = 600
-        val IMAGE_EXT = listOf(".jpg", ".jpeg", ".png", ".webp")
-        val PREFERRED = listOf("cover", "folder", "front", "albumart", "album")
+    companion object {
+        @Volatile private var shared: CoverLoader? = null
+
+        /** One loader for the whole app, so the lists and the player share the same cache. */
+        fun get(context: Context): CoverLoader =
+            shared ?: synchronized(this) { shared ?: CoverLoader(context.applicationContext).also { shared = it } }
+
+        private const val MAX_SIDE = 600
+        private const val WEB_SIDE = 300
+        private const val MAX_DOWNLOAD = 3 * 1024 * 1024
+        private val IMAGE_EXT = listOf(".jpg", ".jpeg", ".png", ".webp")
+        private val PREFERRED = listOf("cover", "folder", "front", "albumart", "album")
     }
 }

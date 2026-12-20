@@ -147,7 +147,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val c = app.container
     private val browser = DocumentBrowser(app)
     private val updater = Updater(app)
-    private val covers = CoverLoader(app)
+    private val covers = CoverLoader.get(app)
     private val podcastClient = PodcastClient()
     private val downloader = EpisodeDownloader(app)
 
@@ -288,9 +288,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         coverFor = mediaId
         coverJob?.cancel()
         _cover.value = null
-        if (mediaId == null || mediaId.startsWith("http", ignoreCase = true)) return
+        if (mediaId == null) return
+        val web = mediaId.startsWith("http", ignoreCase = true)
+        // A podcast episode: the cover noted when it was played or queued. Without one, no picture.
+        val art = if (web) c.podcasts.artworkFor(mediaId) ?: return else null
         coverJob = viewModelScope.launch {
-            val bitmap = covers.load(mediaId)
+            val bitmap = if (art != null) covers.loadUrl(art) else covers.load(mediaId)
             if (coverFor == mediaId) _cover.value = bitmap?.asImageBitmap()
         }
     }
@@ -384,8 +387,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun addFileToQueue(entry: DocEntry, mode: QueueMode) =
         addToQueue(listOf(QueueItem(entry.uri, AudioFiles.displayTitle(entry.name))), mode)
 
-    fun addEpisodeToQueue(episode: Episode, mode: QueueMode) =
+    fun addEpisodeToQueue(episode: Episode, mode: QueueMode) {
+        c.podcasts.rememberArtwork(episode.audioUrl, episode.imageUrl)
         addToQueue(listOf(QueueItem(episode.audioUrl, episode.title)), mode)
+    }
 
     fun moveQueueItem(from: Int, to: Int) {
         val ctrl = controller ?: return
@@ -552,8 +557,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 async {
                     limit.withPermit {
                         val feedUrl = podcast.feedUrl!!
-                        val feed = runCatching { podcastClient.feed(feedUrl) }.getOrNull()
+                        val feed = runCatching { podcastClient.feed(feedUrl) }.getOrNull()?.withArtwork(podcast.artworkUrl)
                         feed?.let {
+                            c.podcasts.setSubscriptionArtwork(feedUrl, it.imageUrl)
                             val last = seen[feedUrl]
                             if (last == null) {
                                 // Subscribed before updates existed: start counting from now, do not flood with the whole archive.
@@ -633,7 +639,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         detailJob = viewModelScope.launch {
             val result = runCatching {
                 val full = podcastClient.withFeed(podcast, _podcasts.value.country)
-                full to podcastClient.feed(full.feedUrl!!)
+                val feed = podcastClient.feed(full.feedUrl!!).withArtwork(full.artworkUrl)
+                full.copy(artworkUrl = full.artworkUrl.ifBlank { feed.imageUrl }) to feed
             }
             _podcasts.update { st ->
                 val d = st.detail ?: return@update st
@@ -641,6 +648,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 result.fold(
                     { (full, feed) ->
                         val feedUrl = full.feedUrl
+                        if (feedUrl != null) c.podcasts.setSubscriptionArtwork(feedUrl, full.artworkUrl)
                         val subscribed = feedUrl != null && c.podcasts.isSubscribed(feedUrl)
                         val since = if (subscribed) c.podcasts.seen.value[feedUrl] ?: Long.MAX_VALUE else Long.MAX_VALUE
                         // Opening a subscribed podcast means its new episodes have been seen.
@@ -690,6 +698,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun playEpisode(episode: Episode, podcastTitle: String = "") {
         // The podcast name and length are known here, not in the player: note them for "Recent".
         c.history.started(episode.audioUrl, episode.title, podcastTitle, episode.durationMs)
+        c.podcasts.rememberArtwork(episode.audioUrl, episode.imageUrl)
         playQueue(listOf(QueueItem(episode.audioUrl, episode.title)), 0)
     }
 
