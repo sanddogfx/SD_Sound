@@ -155,6 +155,7 @@ class MainActivity : AppCompatActivity() {
             onTab = { showQueue = false; tab = it },
             onTogglePlay = vm::togglePlay,
             onBacklight = { showBacklight = true },
+            onToggleNight = { vm.setNight(!dark) },
             podcastsBadge = podcasts.newItems.isNotEmpty(),
             navStyle = settings.navStyle,
         ) {

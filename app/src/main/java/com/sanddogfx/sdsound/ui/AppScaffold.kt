@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,6 +91,8 @@ fun AppScaffold(
     onTab: (Tab) -> Unit = {},
     onTogglePlay: () -> Unit = {},
     onBacklight: () -> Unit = {},
+    /** Header mode button: a tap switches Day/Night, a long press opens the backlight panel. */
+    onToggleNight: () -> Unit = {},
     /** A dot on the podcasts icon: there are new episodes. */
     podcastsBadge: Boolean = false,
     navStyle: NavStyle = NavStyle.ICONS_LABEL,
@@ -99,7 +103,7 @@ fun AppScaffold(
         modifier = Modifier.lcdShadow(),
         containerColor = p.paper,
         contentColor = p.ink,
-        topBar = { HeaderBar(p.night, onBacklight) },
+        topBar = { HeaderBar(p.night, onToggleNight, onBacklight) },
         bottomBar = {
             Column(Modifier.background(p.paper).navigationBarsPadding()) {
                 if (player.hasMedia && tab != Tab.PLAYER) MiniPlayer(player, onOpen = { onTab(Tab.PLAYER) }, onTogglePlay)
@@ -131,7 +135,8 @@ fun AppScaffold(
 }
 
 @Composable
-private fun HeaderBar(night: Boolean, onBacklight: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun HeaderBar(night: Boolean, onToggleNight: () -> Unit, onBacklight: () -> Unit) {
     val p = palette
     Row(
         Modifier.fillMaxWidth().background(p.paper).statusBarsPadding().padding(start = 20.dp, end = 8.dp),
@@ -140,7 +145,13 @@ private fun HeaderBar(night: Boolean, onBacklight: () -> Unit) {
         Wordmark(p.ink, p.paper, Modifier.weight(1f))
         Row(
             Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.backlight), onClick = onBacklight)
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.toggle_day_night),
+                    onClick = onToggleNight,
+                    onLongClickLabel = stringResource(R.string.backlight),
+                    onLongClick = onBacklight,
+                )
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),

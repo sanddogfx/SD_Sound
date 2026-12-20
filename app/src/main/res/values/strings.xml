@@ -170,4 +170,5 @@
     <string name="scrub_position">Position in file. Slide down while dragging for finer steps</string>
     <string name="ink_tint_day">Tinted ink</string>
     <string name="ink_tint_night">Tinted background</string>
+    <string name="toggle_day_night">Switch day and night</string>
 </resources>

@@ -130,6 +130,10 @@ class CoreTest {
         val strong = InkColors.ink(night = false, hue = 30, saturation = 100, inkTint = 100)
         assertTrue(((weak shr 16) and 0xFF) > (weak and 0xFF))
         assertTrue(((strong shr 16) and 0xFF) - (strong and 0xFF) > ((weak shr 16) and 0xFF) - (weak and 0xFF) + 30)
+        // Ink is black lit by the paper's light: grey paper gives neutral ink, less colourful paper gives less colourful ink.
+        assertEquals(InkColors.DAY_INK, InkColors.ink(night = false, hue = 30, saturation = 0, inkTint = 100))
+        val pale = InkColors.ink(night = false, hue = 30, saturation = 40, inkTint = 100)
+        assertTrue(((pale shr 16) and 0xFF) - (pale and 0xFF) < ((strong shr 16) and 0xFF) - (strong and 0xFF))
         // Tinted paper is warmer: more red than blue.
         val warm = InkColors.paper(night = false, hue = 40, saturation = 60)
         assertTrue(((warm shr 16) and 0xFF) > (warm and 0xFF))

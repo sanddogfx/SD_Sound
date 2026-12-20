@@ -161,4 +161,5 @@
     <string name="scrub_position">Miejsce w pliku. Podczas przeciągania przesuń palec w dół, by przewijać dokładniej</string>
     <string name="ink_tint_day">Atrament w odcieniu</string>
     <string name="ink_tint_night">Tło w odcieniu</string>
+    <string name="toggle_day_night">Przełącz dzień i noc</string>
 </resources>
