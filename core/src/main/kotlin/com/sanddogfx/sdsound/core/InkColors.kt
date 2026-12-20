@@ -20,12 +20,12 @@ object InkColors {
      * stay lighter than bright ones such as yellow.
      */
     fun paper(night: Boolean, hue: Int, saturation: Int, inkTint: Int = DEFAULT_INK_TINT): Int {
-        if (night) return dark(hue, inkTint, base = 0.051f, light = tinted(hue, saturation, startLightness = 0.88f))
+        if (night) return dark(hue, saturation, inkTint, base = 0.051f, light = tinted(hue, saturation, startLightness = 0.88f))
         return tinted(hue, saturation, startLightness = 0.95f)
     }
 
     fun ink(night: Boolean, hue: Int, saturation: Int, inkTint: Int = DEFAULT_INK_TINT): Int {
-        if (!night) return dark(hue, inkTint, base = 0.067f, light = tinted(hue, saturation, startLightness = 0.95f))
+        if (!night) return dark(hue, saturation, inkTint, base = 0.067f, light = tinted(hue, saturation, startLightness = 0.95f))
         return tinted(hue, saturation, startLightness = 0.88f)
     }
 
@@ -37,12 +37,14 @@ object InkColors {
 
     /**
      * The dark colour (ink by day, background at night) in the backlight's hue, like the crystals of
-     * an old handheld LCD: with orange paper the text is a dark orange, not black. [inkTint] sets how
-     * strongly: 0 is neutral black; higher is more saturated and a bit lighter, but never below
+     * an old handheld LCD: with orange paper the text is a dark orange, not black. The crystals are
+     * black lit by the same backlight, so the tint follows the paper: grey paper gives neutral ink,
+     * the more colourful the paper, the more colourful the ink. [inkTint] sets how much the backlight
+     * shows through: 0 is neutral black; higher is more coloured and a bit lighter, but never below
      * [MIN_DARK_CONTRAST] against [light].
      */
-    private fun dark(hue: Int, inkTint: Int, base: Float, light: Int): Int {
-        val t = inkTint.coerceIn(0, 100) / 100f
+    private fun dark(hue: Int, saturation: Int, inkTint: Int, base: Float, light: Int): Int {
+        val t = inkTint.coerceIn(0, 100) / 100f * (saturation.coerceIn(0, 100) / 100f)
         if (t == 0f) return hsl(0f, 0f, base)
         val h = hue.toFloat()
         // Lightest allowed lightness for this hue and tint; contrast only drops as lightness grows.

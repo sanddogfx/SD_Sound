@@ -161,4 +161,5 @@
     <string name="scrub_position">Vieta faile. Vilkdami braukite žemyn, kad žingsniai būtų smulkesni</string>
     <string name="ink_tint_day">Rašalas atspalvyje</string>
     <string name="ink_tint_night">Fonas atspalvyje</string>
+    <string name="toggle_day_night">Perjungti dieną ir naktį</string>
 </resources>

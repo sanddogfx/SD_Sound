@@ -57,7 +57,7 @@ fun SpeedDialog(speed: Float, onSpeed: (Float) -> Unit, onDismiss: () -> Unit) {
         modifier = inkDialogModifier(),
         shape = InkDialogShape,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.speed)) },
+        title = { DialogSystemBars(); Text(stringResource(R.string.speed)) },
         text = {
             Column {
                 Row(
@@ -105,7 +105,7 @@ fun SleepDialog(
         modifier = inkDialogModifier(),
         shape = InkDialogShape,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.sleep_timer)) },
+        title = { DialogSystemBars(); Text(stringResource(R.string.sleep_timer)) },
         text = {
             Column {
                 if (endsAt != null) {
@@ -160,7 +160,7 @@ fun BookmarkDialog(
             modifier = inkDialogModifier(),
             shape = InkDialogShape,
             onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_bookmark_q)) },
+            title = { DialogSystemBars(); Text(stringResource(R.string.delete_bookmark_q)) },
             confirmButton = { TextButton(onClick = { onDelete(); onDismiss() }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -171,6 +171,7 @@ fun BookmarkDialog(
         shape = InkDialogShape,
         onDismissRequest = onDismiss,
         title = {
+            DialogSystemBars()
             Text(stringResource(if (editing) R.string.edit_bookmark else R.string.add_bookmark) + " · " + TimeFormat.format(positionMs))
         },
         text = {
@@ -214,7 +215,7 @@ fun UpdateDialog(info: UpdateInfo, percent: Int?, onDownload: () -> Unit, onDism
         modifier = inkDialogModifier(),
         shape = InkDialogShape,
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.update_available, info.version.toString())) },
+        title = { DialogSystemBars(); Text(stringResource(R.string.update_available, info.version.toString())) },
         text = {
             Column {
                 if (info.notes.isNotBlank()) Text(info.notes.take(600), style = MaterialTheme.typography.bodyMedium)

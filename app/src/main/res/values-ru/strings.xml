@@ -161,4 +161,5 @@
     <string name="scrub_position">Место в файле. При перетаскивании уведите палец вниз для точной перемотки</string>
     <string name="ink_tint_day">Чернила в тон</string>
     <string name="ink_tint_night">Фон в тон</string>
+    <string name="toggle_day_night">Переключить день и ночь</string>
 </resources>

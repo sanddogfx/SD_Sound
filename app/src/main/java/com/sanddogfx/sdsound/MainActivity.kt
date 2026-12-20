@@ -2,7 +2,6 @@ package com.sanddogfx.sdsound
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -15,7 +14,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.core.view.WindowCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +35,10 @@ import com.sanddogfx.sdsound.ui.PodcastActions
 import com.sanddogfx.sdsound.ui.PodcastsScreen
 import com.sanddogfx.sdsound.ui.QueueScreen
 import com.sanddogfx.sdsound.ui.SdTheme
+import androidx.compose.ui.graphics.toArgb
+import com.sanddogfx.sdsound.ui.palette
+import com.sanddogfx.sdsound.ui.applySystemBars
+import com.sanddogfx.sdsound.ui.lightSystemBars
 import com.sanddogfx.sdsound.ui.SettingsScreen
 import com.sanddogfx.sdsound.ui.SleepDialog
 import com.sanddogfx.sdsound.ui.SpeedDialog
@@ -73,14 +75,6 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            SideEffect {
-                // No grey scrim behind Android's buttons; icons in ink colour: dark by day, light at night.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !dark
-                    isAppearanceLightNavigationBars = !dark
-                }
-            }
             SdTheme(
                 dark, settings.hue, settings.saturation, settings.brightness,
                 inkTint = settings.inkTint,
@@ -88,6 +82,9 @@ class MainActivity : AppCompatActivity() {
                 shadowOffset = settings.lcdOffset,
                 shadowAngle = settings.lcdAngle,
             ) {
+                // Bar icons dark or light, whichever reads better on the current paper.
+                val lightBars = lightSystemBars(palette.paper.toArgb())
+                SideEffect { applySystemBars(window, window.decorView, lightBars) }
                 AppContent(
                     vm = vm,
                     dark = dark,
@@ -158,6 +155,7 @@ class MainActivity : AppCompatActivity() {
             onTab = { showQueue = false; tab = it },
             onTogglePlay = vm::togglePlay,
             onBacklight = { showBacklight = true },
+            onToggleNight = { vm.setNight(!dark) },
             podcastsBadge = podcasts.newItems.isNotEmpty(),
             navStyle = settings.navStyle,
         ) {

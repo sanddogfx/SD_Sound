@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.sanddogfx.sdsound.R
 import com.sanddogfx.sdsound.core.InkColors
 import com.sanddogfx.sdsound.core.InkPreset
@@ -70,12 +69,8 @@ fun BacklightDialog(night: Boolean, settings: Settings, actions: BacklightAction
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val view = LocalView.current
-        SideEffect {
-            window?.setDimAmount(0f)
-            // Android's buttons drawn in ink colour on a see-through bar, like in the main window.
-            window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars = !night }
-        }
+        SideEffect { window?.setDimAmount(0f) }
+        DialogSystemBars()
         Box(
             Modifier
                 .fillMaxSize()

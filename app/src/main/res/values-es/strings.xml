@@ -161,4 +161,5 @@
     <string name="scrub_position">Posición en el archivo. Al arrastrar, desliza hacia abajo para pasos más finos</string>
     <string name="ink_tint_day">Tinta en el tono</string>
     <string name="ink_tint_night">Fondo en el tono</string>
+    <string name="toggle_day_night">Cambiar día y noche</string>
 </resources>
