@@ -10,6 +10,7 @@ import kotlin.math.roundToInt
  * By day the paper is tinted; at night the ink (the light text) is tinted.
  */
 object InkColors {
+    /** Untinted (saturation 0) dark colours. */
     const val DAY_INK: Int = 0xFF111111.toInt()
     const val NIGHT_PAPER: Int = 0xFF0D0D0D.toInt()
 
@@ -19,13 +20,22 @@ object InkColors {
      * stay lighter than bright ones such as yellow.
      */
     fun paper(night: Boolean, hue: Int, saturation: Int): Int {
-        if (night) return NIGHT_PAPER
+        if (night) return dark(hue, saturation, base = 0.051f)
         return tinted(hue, saturation, startLightness = 0.95f)
     }
 
     fun ink(night: Boolean, hue: Int, saturation: Int): Int {
-        if (!night) return DAY_INK
+        if (!night) return dark(hue, saturation, base = 0.067f)
         return tinted(hue, saturation, startLightness = 0.88f)
+    }
+
+    /**
+     * The dark colour takes the backlight's hue too, like the crystals of an old handheld LCD:
+     * with orange paper the text is a very dark orange, not black. Neutral at saturation 0.
+     */
+    private fun dark(hue: Int, saturation: Int, base: Float): Int {
+        val s = saturation.coerceIn(0, 100) / 100f
+        return hsl(hue.toFloat(), s, base + 0.05f * s)
     }
 
     /** Lowest relative luminance of the tinted colour: about 8:1 contrast against the near-black one. */
