@@ -777,6 +777,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAutoUpdate(enabled: Boolean) = c.settings.update { it.copy(autoUpdateCheck = enabled) }
     fun setNavStyle(style: com.sanddogfx.sdsound.core.NavStyle) = c.settings.update { it.copy(navStyle = style) }
+    fun setLcdShadow(on: Boolean) = c.settings.update { it.copy(lcdShadow = on) }
+    fun setLcdStrength(percent: Int) = c.settings.update { it.copy(lcdStrength = percent) }
+    fun setLcdOffset(dp: Int) = c.settings.update { it.copy(lcdOffset = dp) }
 
     // ---- Backlight ----
 

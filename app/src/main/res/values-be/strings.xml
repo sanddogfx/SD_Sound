@@ -150,4 +150,9 @@
     <string name="remove_from_recent">Прыбраць з нядаўніх</string>
     <string name="recent_more">Паказаць усе (%d)</string>
     <string name="recent_less">Згарнуць</string>
+    <string name="settings_lcd">Экран</string>
+    <string name="lcd_shadow">Цень, як на старым ВК-экране</string>
+    <string name="lcd_strength">Сіла цені</string>
+    <string name="lcd_offset">Зрух цені</string>
+    <string name="lcd_offset_value">%1$d dp</string>
 </resources>

@@ -110,6 +110,7 @@ fun BacklightPanel(
     Column(
         modifier
             .fillMaxWidth()
+            .lcdShadow()
             .background(p.paper, shape)
             .border(2.dp, p.ink, shape)
             .verticalScroll(rememberScrollState())

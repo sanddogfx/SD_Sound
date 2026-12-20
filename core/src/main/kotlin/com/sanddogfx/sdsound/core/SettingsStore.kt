@@ -19,7 +19,22 @@ data class Settings(
     val brightness: Int = -1,
     val inkPresets: List<InkPreset> = emptyList(),
     val navStyle: NavStyle = NavStyle.ICONS_LABEL,
+    /** LCD look: every ink stroke casts a faint copy of itself, shifted down and right. */
+    val lcdShadow: Boolean = true,
+    /** Shadow strength in percent, [LcdShadow.MIN_STRENGTH]..[LcdShadow.MAX_STRENGTH]. */
+    val lcdStrength: Int = LcdShadow.DEFAULT_STRENGTH,
+    /** Shadow shift in dp, [LcdShadow.MIN_OFFSET]..[LcdShadow.MAX_OFFSET]. */
+    val lcdOffset: Int = LcdShadow.DEFAULT_OFFSET,
 )
+
+object LcdShadow {
+    const val MIN_STRENGTH = 10
+    const val MAX_STRENGTH = 50
+    const val DEFAULT_STRENGTH = 25
+    const val MIN_OFFSET = 1
+    const val MAX_OFFSET = 6
+    const val DEFAULT_OFFSET = 3
+}
 
 class SettingsStore(private val store: KeyValueStore) {
     private val presetSerializer = ListSerializer(InkPreset.serializer())
@@ -41,6 +56,9 @@ class SettingsStore(private val store: KeyValueStore) {
         store.putString("brightness", new.brightness.toString())
         store.putString("ink_presets", json.encodeToString(presetSerializer, new.inkPresets))
         store.putString("nav_style", new.navStyle.name)
+        store.putString("lcd_shadow", new.lcdShadow.toString())
+        store.putString("lcd_strength", new.lcdStrength.toString())
+        store.putString("lcd_offset", new.lcdOffset.toString())
     }
 
     private fun load() = Settings(
@@ -56,5 +74,10 @@ class SettingsStore(private val store: KeyValueStore) {
         inkPresets = store.getString("ink_presets")
             ?.let { runCatching { json.decodeFromString(presetSerializer, it) }.getOrNull() } ?: emptyList(),
         navStyle = store.getString("nav_style")?.let { runCatching { NavStyle.valueOf(it) }.getOrNull() } ?: NavStyle.ICONS_LABEL,
+        lcdShadow = store.getString("lcd_shadow")?.toBooleanStrictOrNull() ?: true,
+        lcdStrength = store.getString("lcd_strength")?.toIntOrNull()
+            ?.coerceIn(LcdShadow.MIN_STRENGTH, LcdShadow.MAX_STRENGTH) ?: LcdShadow.DEFAULT_STRENGTH,
+        lcdOffset = store.getString("lcd_offset")?.toIntOrNull()
+            ?.coerceIn(LcdShadow.MIN_OFFSET, LcdShadow.MAX_OFFSET) ?: LcdShadow.DEFAULT_OFFSET,
     )
 }

@@ -91,6 +91,7 @@ fun AppScaffold(
 ) {
     val p = palette
     Scaffold(
+        modifier = Modifier.lcdShadow(),
         containerColor = p.paper,
         contentColor = p.ink,
         topBar = { HeaderBar(p.night, onBacklight) },

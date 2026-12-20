@@ -81,7 +81,11 @@ class MainActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            SdTheme(dark, settings.hue, settings.saturation, settings.brightness) {
+            SdTheme(
+                dark, settings.hue, settings.saturation, settings.brightness,
+                shadow = if (settings.lcdShadow) settings.lcdStrength else 0,
+                shadowOffset = settings.lcdOffset,
+            ) {
                 AppContent(
                     vm = vm,
                     dark = dark,
@@ -240,6 +244,9 @@ class MainActivity : AppCompatActivity() {
                     onAutoUpdate = vm::setAutoUpdate,
                     onBacklight = { showBacklight = true },
                     onNavStyle = vm::setNavStyle,
+                    onLcdShadow = vm::setLcdShadow,
+                    onLcdStrength = vm::setLcdStrength,
+                    onLcdOffset = vm::setLcdOffset,
                     onCheckUpdate = { updateDialogDismissed = true; vm.checkForUpdate() },
                     onDownload = {
                         when (val u = update) {

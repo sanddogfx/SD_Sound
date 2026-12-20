@@ -150,4 +150,9 @@
     <string name="remove_from_recent">Убрать из недавних</string>
     <string name="recent_more">Показать все (%d)</string>
     <string name="recent_less">Свернуть</string>
+    <string name="settings_lcd">Экран</string>
+    <string name="lcd_shadow">Тень, как на старом ЖК-экране</string>
+    <string name="lcd_strength">Сила тени</string>
+    <string name="lcd_offset">Сдвиг тени</string>
+    <string name="lcd_offset_value">%1$d dp</string>
 </resources>

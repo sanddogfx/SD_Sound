@@ -27,7 +27,16 @@ import com.sanddogfx.sdsound.core.InkColors
  * There are no greys and no transparency; hierarchy comes from size, weight and outlines.
  */
 @Immutable
-data class InkPalette(val paper: Color, val ink: Color, val night: Boolean, val dim: Float = 1f)
+data class InkPalette(
+    val paper: Color,
+    val ink: Color,
+    val night: Boolean,
+    val dim: Float = 1f,
+    /** LCD shadow strength 0..1; 0 turns it off. */
+    val shadow: Float = 0f,
+    /** LCD shadow shift, in dp, down and to the right. */
+    val shadowOffset: Float = 3f,
+)
 
 val LocalInk = staticCompositionLocalOf { InkPalette(Color(0xFFF2F2F2), Color(InkColors.DAY_INK), false) }
 
@@ -101,13 +110,24 @@ private fun twoColourScheme(p: InkPalette): ColorScheme {
 }
 
 @Composable
-fun SdTheme(night: Boolean, hue: Int = 40, saturation: Int = 0, brightness: Int = -1, content: @Composable () -> Unit) {
-    val palette = remember(night, hue, saturation, brightness) {
+fun SdTheme(
+    night: Boolean,
+    hue: Int = 40,
+    saturation: Int = 0,
+    brightness: Int = -1,
+    /** LCD shadow strength in percent, 0 = off. */
+    shadow: Int = 0,
+    shadowOffset: Int = 3,
+    content: @Composable () -> Unit,
+) {
+    val palette = remember(night, hue, saturation, brightness, shadow, shadowOffset) {
         InkPalette(
             paper = Color(InkColors.dim(InkColors.paper(night, hue, saturation), brightness)),
             ink = Color(InkColors.dim(InkColors.ink(night, hue, saturation), brightness)),
             night = night,
             dim = if (brightness < 0) 1f else brightness.coerceIn(InkColors.MIN_BRIGHTNESS, 100) / 100f,
+            shadow = shadow.coerceIn(0, 100) / 100f,
+            shadowOffset = shadowOffset.toFloat(),
         )
     }
     CompositionLocalProvider(LocalInk provides palette) {
