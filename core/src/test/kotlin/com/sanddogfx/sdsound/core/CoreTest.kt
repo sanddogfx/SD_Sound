@@ -165,10 +165,10 @@ class CoreTest {
         assertEquals(true, first.lcdShadow)
         assertEquals(LcdShadow.DEFAULT_STRENGTH, first.lcdStrength)
         assertEquals(135, first.lcdAngle)
-        SettingsStore(kv).update { it.copy(lcdShadow = false, lcdStrength = 40, lcdOffset = 5, lcdAngle = 270) }
+        SettingsStore(kv).update { it.copy(lcdShadow = false, lcdStrength = 20, lcdOffset = 5, lcdAngle = 270) }
         val again = SettingsStore(kv).settings.value
         assertEquals(false, again.lcdShadow)
-        assertEquals(40, again.lcdStrength)
+        assertEquals(20, again.lcdStrength)
         assertEquals(5, again.lcdOffset)
         assertEquals(270, again.lcdAngle)
         kv.putString("lcd_strength", "500")

@@ -32,9 +32,9 @@ data class Settings(
 )
 
 object LcdShadow {
-    const val MIN_STRENGTH = 10
-    const val MAX_STRENGTH = 50
-    const val DEFAULT_STRENGTH = 25
+    const val MIN_STRENGTH = 5
+    const val MAX_STRENGTH = 25
+    const val DEFAULT_STRENGTH = 15
     const val MIN_OFFSET = 1
     const val MAX_OFFSET = 6
     const val DEFAULT_OFFSET = 3
