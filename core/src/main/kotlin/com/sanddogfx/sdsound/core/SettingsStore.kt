@@ -29,8 +29,6 @@ data class Settings(
     val lcdOffset: Int = LcdShadow.DEFAULT_OFFSET,
     /** Where the shadow falls, degrees clockwise from straight up: 90 right, 180 down. */
     val lcdAngle: Int = LcdShadow.DEFAULT_ANGLE,
-    /** Strength of the press ripple in percent (10 = Material's default look), 0 = off. */
-    val lcdPress: Int = LcdShadow.DEFAULT_PRESS,
 )
 
 object LcdShadow {
@@ -41,8 +39,6 @@ object LcdShadow {
     const val MAX_OFFSET = 6
     const val DEFAULT_OFFSET = 3
     const val DEFAULT_ANGLE = 135
-    const val MAX_PRESS = 30
-    const val DEFAULT_PRESS = 10
 }
 
 class SettingsStore(private val store: KeyValueStore) {
@@ -70,7 +66,6 @@ class SettingsStore(private val store: KeyValueStore) {
         store.putString("lcd_strength", new.lcdStrength.toString())
         store.putString("lcd_offset", new.lcdOffset.toString())
         store.putString("lcd_angle", new.lcdAngle.toString())
-        store.putString("press_ripple", new.lcdPress.toString())
     }
 
     private fun load() = Settings(
@@ -93,6 +88,5 @@ class SettingsStore(private val store: KeyValueStore) {
         lcdOffset = store.getString("lcd_offset")?.toIntOrNull()
             ?.coerceIn(LcdShadow.MIN_OFFSET, LcdShadow.MAX_OFFSET) ?: LcdShadow.DEFAULT_OFFSET,
         lcdAngle = store.getString("lcd_angle")?.toIntOrNull()?.let { ((it % 360) + 360) % 360 } ?: LcdShadow.DEFAULT_ANGLE,
-        lcdPress = store.getString("press_ripple")?.toIntOrNull()?.coerceIn(0, LcdShadow.MAX_PRESS) ?: LcdShadow.DEFAULT_PRESS,
     )
 }

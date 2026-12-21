@@ -81,7 +81,6 @@ class MainActivity : AppCompatActivity() {
                 shadow = if (settings.lcdShadow) settings.lcdStrength else 0,
                 shadowOffset = settings.lcdOffset,
                 shadowAngle = settings.lcdAngle,
-                press = settings.lcdPress,
             ) {
                 // Bar icons dark or light, whichever reads better on the current paper.
                 val lightBars = lightSystemBars(palette.paper.toArgb())
@@ -249,7 +248,6 @@ class MainActivity : AppCompatActivity() {
                     onLcdStrength = vm::setLcdStrength,
                     onLcdOffset = vm::setLcdOffset,
                     onLcdAngle = vm::setLcdAngle,
-                    onLcdPress = vm::setLcdPress,
                     onCheckUpdate = { updateDialogDismissed = true; vm.checkForUpdate() },
                     onDownload = {
                         when (val u = update) {
