@@ -1,6 +1,9 @@
 package com.sanddogfx.sdsound.ui
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalTextStyle
@@ -147,8 +150,10 @@ fun SdTheme(
             typography = AppTypography,
             shapes = AppShapes,
         ) {
-            // No ripple: a pressed control just tints, like a pressed LCD segment.
-            CompositionLocalProvider(LocalIndication provides LcdPressIndication, content = content)
+            // No ripple: a touch presses the "liquid crystal" instead (see lcdPress), anywhere on screen.
+            CompositionLocalProvider(LocalIndication provides NoIndication) {
+                Box(Modifier.fillMaxSize().lcdPress(), content = { content() })
+            }
         }
     }
 }
