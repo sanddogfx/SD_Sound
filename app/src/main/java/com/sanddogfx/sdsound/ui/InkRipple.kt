@@ -48,6 +48,9 @@ object InkRippleIndication : IndicationNodeFactory {
         private var origin = Offset.Zero
         private var down = 0L
         private var up = 0L          // 0 while the finger is down
+        private var hasDown = false
+        private var downPending = false
+        private var upPending = false
         private var size = IntSize.Zero
         private var now by mutableLongStateOf(0L)
         private var job: Job? = null
@@ -60,7 +63,7 @@ object InkRippleIndication : IndicationNodeFactory {
                 val c = pointerEvent.changes.firstOrNull { it.pressed && !it.previousPressed } ?: return
                 pointer = c.id
                 origin = c.position
-                down = System.nanoTime(); up = 0L; now = down
+                downPending = true; upPending = false
                 start()
                 return
             }
@@ -76,25 +79,32 @@ object InkRippleIndication : IndicationNodeFactory {
         private fun release() {
             if (pointer == null) return
             pointer = null
-            up = System.nanoTime()
+            upPending = true
+            start()
         }
 
         private fun start() {
             if (job?.isActive == true) return
             job = coroutineScope.launch {
                 while (true) {
-                    withFrameNanos { now = it }
+                    // Times come from the frame clock, so they match what is drawn.
+                    withFrameNanos { t ->
+                        if (downPending) { down = t; up = 0L; hasDown = true; downPending = false }
+                        if (upPending) { up = t; upPending = false }
+                        now = t
+                    }
                     val t = now
+                    if (downPending || upPending) continue
                     if (up != 0L && t - max(up, down + MIN_HOLD_NANOS) > FADE_NANOS) break
                     // Finger resting: the spread is done, the picture no longer changes.
-                    if (up == 0L && t - down > SPREAD_NANOS + RISE_NANOS) break
+                    if (pointer != null && t - down > SPREAD_NANOS + RISE_NANOS) break
                 }
             }
         }
 
         override fun ContentDrawScope.draw() {
             drawContent()
-            if (down == 0L) return
+            if (!hasDown) return
             val strength = currentValueOf(LocalInk).press
             if (strength <= 0f) return
             val t = now
