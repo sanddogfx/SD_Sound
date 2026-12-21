@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.center
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -51,11 +53,14 @@ import org.robolectric.annotation.GraphicsMode
 class RippleTest {
     @get:Rule val compose = createComposeRule()
 
-    /** Pixels that differ between the idle control and the control with a finger resting on it (ripple settled). */
-    private fun changed(node: SemanticsNodeInteraction): Int {
-        val before = node.captureToImage().asAndroidBitmap()
+    /** Pixels that differ between the idle screen and the screen with a finger resting on [node] (ripple settled). */
+    private fun changed(node: SemanticsNodeInteraction, name: String): Int {
+        val root = compose.onRoot()
+        root.captureRoboImage("build/screenshots/ripple_${name}_before.png")
+        val before = root.captureToImage().asAndroidBitmap()
         node.performTouchInput { down(center) }
-        val during = node.captureToImage().asAndroidBitmap() // waits until the ripple has finished moving
+        root.captureRoboImage("build/screenshots/ripple_${name}_during.png") // waits until the ripple has finished moving
+        val during = root.captureToImage().asAndroidBitmap()
         var n = 0
         for (y in 0 until before.height) for (x in 0 until before.width) if (before.getPixel(x, y) != during.getPixel(x, y)) n++
         node.performTouchInput { up() }
@@ -68,19 +73,19 @@ class RippleTest {
     @Composable private fun plain() = Box(Modifier.size(200.dp, 80.dp).testTag("t").clickable { })
     @Composable private fun listRow() = LazyColumn { items(5) { Box(Modifier.fillMaxWidth().height(60.dp).testTag("t$it").clickable { }) } }
 
-    @Test fun plain_press10() { themed(10, false, 0) { plain() }; assertTrue(changed(compose.onNodeWithTag("t")) > 1000) }
-    @Test fun plain_press30() { themed(30, false, 0) { plain() }; assertTrue(changed(compose.onNodeWithTag("t")) > 1000) }
-    @Test fun plain_press0() { themed(0, false, 0) { plain() }; assertEquals(0, changed(compose.onNodeWithTag("t"))) }
-    @Test fun plain_night() { themed(10, true, 0) { plain() }; assertTrue(changed(compose.onNodeWithTag("t")) > 1000) }
-    @Test fun plain_shadow() { themed(10, false, 15) { plain() }; assertTrue(changed(compose.onNodeWithTag("t")) > 1000) }
-    @Test fun list_row() { themed(10, false, 0) { listRow() }; assertTrue(changed(compose.onNodeWithTag("t1")) > 1000) }
+    @Test fun plain_press10() { themed(10, false, 0) { plain() }; assertTrue(changed(compose.onNodeWithTag("t"), "plain_press10") > 1000) }
+    @Test fun plain_press30() { themed(30, false, 0) { plain() }; assertTrue(changed(compose.onNodeWithTag("t"), "plain_press30") > 1000) }
+    @Test fun plain_press0() { themed(0, false, 0) { plain() }; assertEquals(0, changed(compose.onNodeWithTag("t"), "plain_press0")) }
+    @Test fun plain_night() { themed(10, true, 0) { plain() }; assertTrue(changed(compose.onNodeWithTag("t"), "plain_night") > 1000) }
+    @Test fun plain_shadow() { themed(10, false, 15) { plain() }; assertTrue(changed(compose.onNodeWithTag("t"), "plain_shadow") > 1000) }
+    @Test fun list_row() { themed(10, false, 0) { listRow() }; assertTrue(changed(compose.onNodeWithTag("t1"), "list_row") > 1000) }
     @Test fun tab_bar() {
         themed(10, false, 15) { AppScaffold(Tab.PLAYER, PlayerUiState()) { } }
         val tabs = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
-        assertTrue(changed(tabs[2]) > 300)
+        assertTrue(changed(tabs[2], "tab_bar") > 300)
     }
     @Test fun settings_row() {
         themed(10, false, 15) { SettingsScreen(Settings(theme = ThemeMode.SYSTEM), com.sanddogfx.sdsound.UpdateState.UpToDate, "0.1.1") }
-        assertTrue(changed(compose.onAllNodes(isToggleable())[0]) > 300)
+        assertTrue(changed(compose.onAllNodes(isToggleable())[0], "settings_row") > 300)
     }
 }
