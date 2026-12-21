@@ -60,6 +60,7 @@ fun SettingsScreen(
     onLcdStrength: (Int) -> Unit = {},
     onLcdOffset: (Int) -> Unit = {},
     onLcdAngle: (Int) -> Unit = {},
+    onLcdPress: (Int) -> Unit = {},
 ) {
     val p = palette
     Column(Modifier.fillMaxSize()) {
@@ -97,6 +98,10 @@ fun SettingsScreen(
                     settings.lcdAngle, 0..359, onLcdAngle,
                 )
             }
+            LcdSlider(
+                stringResource(R.string.lcd_press), if (settings.lcdPress == 0) stringResource(R.string.lcd_press_off) else "${settings.lcdPress}%",
+                settings.lcdPress, 0..LcdShadow.MAX_PRESS, onLcdPress,
+            )
 
             SectionTitle(stringResource(R.string.settings_nav_style))
             listOf(
