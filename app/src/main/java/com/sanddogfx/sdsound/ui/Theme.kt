@@ -1,5 +1,6 @@
 package com.sanddogfx.sdsound.ui
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material.ripple.RippleAlpha
@@ -156,7 +157,7 @@ fun SdTheme(
             val ripple = if (a <= 0f) null else RippleConfiguration(
                 rippleAlpha = RippleAlpha(draggedAlpha = a * 1.6f, focusedAlpha = a, hoveredAlpha = a * 0.8f, pressedAlpha = a),
             )
-            CompositionLocalProvider(LocalRippleConfiguration provides ripple, content = content)
+            CompositionLocalProvider(LocalRippleConfiguration provides ripple, LocalIndication provides InkRippleIndication, content = content)
         }
     }
 }
