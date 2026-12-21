@@ -32,6 +32,7 @@ object PodcastParsers {
                 title = title,
                 author = o["artistName"].str().orEmpty(),
                 genre = o["primaryGenreName"].str().orEmpty(),
+                artworkUrl = (o["artworkUrl600"].str() ?: o["artworkUrl100"].str()).orEmpty(),
             )
         }
 
@@ -44,6 +45,7 @@ object PodcastParsers {
                 title = o["name"].str() ?: return@mapNotNull null,
                 author = o["artistName"].str().orEmpty(),
                 genre = o["genres"].arr()?.firstOrNull().obj()?.get("name").str().orEmpty(),
+                artworkUrl = o["artworkUrl100"].str().orEmpty(),
             )
         }
 
@@ -59,6 +61,7 @@ object PodcastParsers {
                 title = o["im:name"].obj()?.get("label").str() ?: return@mapNotNull null,
                 author = o["im:artist"].obj()?.get("label").str().orEmpty(),
                 genre = o["category"].obj()?.get("attributes").obj()?.get("label").str().orEmpty(),
+                artworkUrl = o["im:image"].arr()?.lastOrNull().obj()?.get("label").str().orEmpty(),
             )
         }
     }
@@ -79,8 +82,29 @@ object PodcastParsers {
             parseItem(xml.substring(start, end))?.let(episodes::add)
             from = end + 1
         }
-        return Feed(title, author, episodes)
+        return Feed(title, author, episodes, imageUrl = imageOf(head))
     }
+
+    /** Picture of a feed head or an item: <itunes:image href="…"/>, else <image><url>…</url></image>. */
+    private fun imageOf(xml: String): String {
+        var from = 0
+        while (true) {
+            val i = xml.indexOf("<itunes:image", from, ignoreCase = true)
+            if (i < 0) break
+            val end = xml.indexOf('>', i).let { if (it < 0) xml.length else it }
+            attr(xml.substring(i, end), "href")?.let { decodeEntities(it).trim() }?.takeIf { it.startsWith("http") }?.let { return it }
+            from = end
+        }
+        val image = tagText(xml, "image") ?: return ""
+        return tagText(image, "url")?.trim()?.takeIf { it.startsWith("http") }.orEmpty()
+    }
+
+    /**
+     * Apple artwork addresses end in "/600x600bb.jpg"; the same picture exists in any size.
+     * Other addresses are returned unchanged.
+     */
+    fun artworkSize(url: String, px: Int): String =
+        if ("mzstatic.com" in url) url.replace(Regex("/\\d+x\\d+[a-z]*\\.(jpg|jpeg|png|webp)$"), "/${px}x${px}bb.jpg") else url
 
     private fun parseItem(item: String): Episode? {
         val audio = enclosureUrl(item) ?: return null
@@ -93,7 +117,16 @@ object PodcastParsers {
             durationMs = parseDuration(tagText(item, "itunes:duration")),
             publishedAt = parseRfc822(tagText(item, "pubDate")),
             summary = stripHtml(tagText(item, "itunes:summary") ?: tagText(item, "description").orEmpty()).take(600),
+            imageUrl = itemImage(item),
         )
+    }
+
+    /** Only <itunes:image> counts for an episode: a plain <image> inside an item is not common. */
+    private fun itemImage(item: String): String {
+        val i = item.indexOf("<itunes:image", ignoreCase = true)
+        if (i < 0) return ""
+        val end = item.indexOf('>', i).let { if (it < 0) item.length else it }
+        return attr(item.substring(i, end), "href")?.let { decodeEntities(it).trim() }?.takeIf { it.startsWith("http") }.orEmpty()
     }
 
     private fun enclosureUrl(item: String): String? {

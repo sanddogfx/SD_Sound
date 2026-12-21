@@ -134,4 +134,57 @@ class PodcastUpdatesTest {
         s.unsubscribe("f1")
         assertNull(s.seen.value["f1"])
     }
+
+    @Test fun artworkFromCatalogues() {
+        val s = PodcastParsers.parseSearch(
+            """{"results":[{"collectionId":1,"collectionName":"A","artworkUrl100":"https://is1.mzstatic.com/a/100x100bb.jpg","artworkUrl600":"https://is1.mzstatic.com/a/600x600bb.jpg"}]}""",
+        )
+        assertEquals("https://is1.mzstatic.com/a/600x600bb.jpg", s.single().artworkUrl)
+        val v2 = PodcastParsers.parseChartV2("""{"feed":{"results":[{"id":"1","name":"B","artworkUrl100":"https://is1.mzstatic.com/b/100x100bb.png"}]}}""")
+        assertEquals("https://is1.mzstatic.com/b/100x100bb.png", v2.single().artworkUrl)
+        val legacy = PodcastParsers.parseChartLegacy(
+            """{"feed":{"entry":{"im:name":{"label":"C"},"im:image":[{"label":"https://is1.mzstatic.com/c/55x55bb.png"},{"label":"https://is1.mzstatic.com/c/170x170bb.png"}],"id":{"attributes":{"im:id":"3"}}}}}""",
+        )
+        assertEquals("https://is1.mzstatic.com/c/170x170bb.png", legacy.single().artworkUrl)
+    }
+
+    @Test fun artworkSizes() {
+        assertEquals("https://is1.mzstatic.com/x/y.jpg/300x300bb.jpg", PodcastParsers.artworkSize("https://is1.mzstatic.com/x/y.jpg/100x100bb.png", 300))
+        assertEquals("https://cdn.test/cover.jpg", PodcastParsers.artworkSize("https://cdn.test/cover.jpg", 300))
+    }
+
+    @Test fun artworkFromFeed() {
+        val xml = """<rss xmlns:itunes="x"><channel><title>T</title><itunes:image href="https://cdn.test/show.jpg?a=1&amp;b=2"/>
+            <item><title>With</title><enclosure url="https://cdn.test/1.mp3"/><itunes:image href="https://cdn.test/ep1.jpg"/></item>
+            <item><title>Without</title><enclosure url="https://cdn.test/2.mp3"/></item></channel></rss>"""
+        val f = PodcastParsers.parseFeed(xml)
+        assertEquals("https://cdn.test/show.jpg?a=1&b=2", f.imageUrl)
+        assertEquals(listOf("https://cdn.test/ep1.jpg", ""), f.episodes.map { it.imageUrl })
+        assertEquals(
+            listOf("https://cdn.test/ep1.jpg", "https://cdn.test/show.jpg?a=1&b=2"),
+            f.withArtwork("https://fallback.test/x.jpg").episodes.map { it.imageUrl },
+        )
+        // A feed without a picture falls back to the catalogue's.
+        val plain = PodcastParsers.parseFeed("<rss><channel><title>T</title><item><title>E</title><enclosure url=\"https://cdn.test/1.mp3\"/></item></channel></rss>")
+        assertEquals("", plain.imageUrl)
+        assertEquals("https://fallback.test/x.jpg", plain.withArtwork("https://fallback.test/x.jpg").episodes.single().imageUrl)
+    }
+
+    @Test fun storeArtwork() {
+        val kv = InMemoryKeyValueStore()
+        val s = PodcastStore(kv)
+        s.rememberArtwork("a1", "https://cdn.test/1.jpg")
+        s.rememberArtwork("a2", "")
+        assertEquals("https://cdn.test/1.jpg", PodcastStore(kv).artworkFor("a1"))
+        assertNull(s.artworkFor("a2"))
+        for (n in 1..350) s.rememberArtwork("e$n", "https://cdn.test/$n.jpg")
+        assertNull(PodcastStore(kv).artworkFor("a1"))
+        assertEquals("https://cdn.test/350.jpg", PodcastStore(kv).artworkFor("e350"))
+        // An old subscription without a cover gets one; one that has a cover keeps it.
+        s.subscribe(Podcast(1, "f1", "A"), 0)
+        s.subscribe(Podcast(2, "f2", "B", artworkUrl = "https://cdn.test/b.jpg"), 0)
+        s.setSubscriptionArtwork("f1", "https://cdn.test/a.jpg")
+        s.setSubscriptionArtwork("f2", "https://cdn.test/other.jpg")
+        assertEquals(listOf("https://cdn.test/a.jpg", "https://cdn.test/b.jpg"), PodcastStore(kv).subscriptions.value.map { it.artworkUrl })
+    }
 }

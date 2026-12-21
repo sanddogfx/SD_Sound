@@ -31,7 +31,11 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import com.sanddogfx.sdsound.library.CoverLoader
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +46,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -207,7 +212,9 @@ fun InkSlider(
 @Composable
 fun InkCover(bitmap: ImageBitmap?, title: String, size: Dp, modifier: Modifier = Modifier, pages: Int = 0) {
     val p = palette
-    val shape = RoundedCornerShape(CoverCorner)
+    // Small thumbnails get smaller corners.
+    val corner = minOf(CoverCorner, size / 5)
+    val shape = RoundedCornerShape(corner)
     val extra = pageRoom(pages)
     Box(modifier.size(size + extra)) {
         if (pages > 0) {
@@ -215,7 +222,7 @@ fun InkCover(bitmap: ImageBitmap?, title: String, size: Dp, modifier: Modifier =
                 val s = size.toPx()
                 val step = PageStep.toPx()
                 val sw = 1.5.dp.toPx()
-                val r = CoverCorner.toPx()
+                val r = corner.toPx()
                 val gap = 8.dp.toPx()
                 for (i in 1..pages) {
                     val d = i * step
@@ -263,6 +270,20 @@ fun InkCover(bitmap: ImageBitmap?, title: String, size: Dp, modifier: Modifier =
         }
     }
 }
+
+/** A podcast cover from the web, in the same tones as other covers; the placeholder shows while it loads or when there is none. */
+@Composable
+fun WebCover(url: String, size: Dp, modifier: Modifier = Modifier, title: String = "") {
+    val context = LocalContext.current
+    val preview = LocalWebCoverPreview.current
+    val bitmap by produceState<ImageBitmap?>(preview, url) {
+        value = preview ?: if (url.isBlank()) null else CoverLoader.get(context).loadUrl(url)?.asImageBitmap()
+    }
+    InkCover(bitmap, title, size, modifier)
+}
+
+/** Screenshot tests have no network: they put a picture here to stand in for downloaded covers. */
+val LocalWebCoverPreview = compositionLocalOf<ImageBitmap?> { null }
 
 private val CoverCorner = 10.dp
 private val PageStep = 4.5.dp

@@ -56,6 +56,26 @@ class PodcastStore(private val store: KeyValueStore) {
         store.putString(KEY_SEEN, Json.encodeToString(idsSerializer, _seen.value))
     }
 
+    /** audio URL -> cover address, noted when an episode is played or queued so the player can show it later. */
+    private var artwork = load(KEY_ARTWORK, mapSerializer)
+
+    fun artworkFor(audioUrl: String): String? = artwork[audioUrl]?.takeIf { it.isNotBlank() }
+
+    fun rememberArtwork(audioUrl: String, url: String) {
+        if (url.isBlank() || artwork[audioUrl] == url) return
+        // Newest last; the oldest entries go first so the list stays small.
+        artwork = (artwork - audioUrl + (audioUrl to url)).let { m -> if (m.size > MAX_ARTWORK) m.entries.drop(m.size - MAX_ARTWORK).associate { it.key to it.value } else m }
+        store.putString(KEY_ARTWORK, Json.encodeToString(mapSerializer, artwork))
+    }
+
+    /** Fills in the cover of an older subscription that was saved before covers existed. */
+    fun setSubscriptionArtwork(feedUrl: String, url: String) {
+        if (url.isBlank()) return
+        val list = _subscriptions.value
+        if (list.none { it.feedUrl == feedUrl && it.artworkUrl.isBlank() }) return
+        persistSubs(list.map { if (it.feedUrl == feedUrl && it.artworkUrl.isBlank()) it.copy(artworkUrl = url) else it })
+    }
+
     fun localUri(audioUrl: String): String? = _downloaded.value[audioUrl]
 
     fun addPending(audioUrl: String, downloadId: Long) {
@@ -94,6 +114,8 @@ class PodcastStore(private val store: KeyValueStore) {
         const val KEY_DOWNLOADED = "podcast_downloaded"
         const val KEY_PENDING = "podcast_pending"
         const val KEY_SEEN = "podcast_seen"
+        const val KEY_ARTWORK = "podcast_artwork"
+        private const val MAX_ARTWORK = 300
         private val json = Json { ignoreUnknownKeys = true }
     }
 }

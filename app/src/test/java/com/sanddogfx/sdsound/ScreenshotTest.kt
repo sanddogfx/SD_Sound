@@ -1,6 +1,8 @@
 package com.sanddogfx.sdsound
 
 import androidx.compose.ui.graphics.Path
+import com.sanddogfx.sdsound.ui.LocalWebCoverPreview
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.LinearGradientShader
@@ -266,6 +268,21 @@ class ScreenshotTest {
     @Test fun cover_book_tinted_dark() = shot("37_cover_tinted", true, 30, 80, shadow = 15) { playerScreen(cover = testCover) }
     @Test fun cover_podcast_light() = shot("38_cover_podcast", false) { playerScreen(state = podcast, cover = testCover) }
     @Test fun cover_short_light() = shot("39_cover_short", false) { playerScreen(state = player.copy(count = 1)) }
+
+    // Podcast covers: the same picture stands in for every downloaded cover.
+    private val artTop = top.map { it.copy(artworkUrl = "https://x.test/art.jpg") }
+    private val artDetail = detailState.copy(detail = detailState.detail?.copy(podcast = top[0].copy(artworkUrl = "https://x.test/art.jpg")))
+    private val artNew = newItems.map { NewEpisode(it.podcast, it.episode.copy(imageUrl = "https://x.test/art.jpg")) }
+    @Test fun podcast_art_top_light() = shot("40_podcast_art_top", false) {
+        CompositionLocalProvider(LocalWebCoverPreview provides testCover) { podcastsScreen(topState.copy(list = PodcastListState(artTop))) }
+    }
+    @Test fun podcast_art_detail_dark() = shot("41_podcast_art_detail", true, 30, 80, shadow = 15) {
+        CompositionLocalProvider(LocalWebCoverPreview provides testCover) { podcastsScreen(artDetail) }
+    }
+    @Test fun podcast_art_new_light() = shot("42_podcast_art_new", false, tinted.hue, tinted.saturation) {
+        CompositionLocalProvider(LocalWebCoverPreview provides testCover) { podcastsScreen(newState.copy(newItems = artNew), subscriptions = subs) }
+    }
+    @Test fun podcast_art_player_light() = shot("43_podcast_art_player", false) { playerScreen(state = podcast, cover = testCover) }
 
     @Test fun scrub_fine_light() = shot("33_scrub_fine", false) { playerScreen(scrub = 0.42f to 4) }
     @Test fun scrub_fine_dark() = shot("33_scrub_fine", true) { playerScreen(scrub = 0.42f to 4) }

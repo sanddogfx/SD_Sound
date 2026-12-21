@@ -264,6 +264,8 @@ private fun PodcastRow(podcast: Podcast, rank: Int?, newCount: Int = 0, onClick:
             if (rank != null) {
                 Text(rank.toString(), Modifier.width(36.dp), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.ink, style = tabular)
             }
+            WebCover(podcast.artworkUrl, 52.dp)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(podcast.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val sub = listOf(podcast.author, podcast.genre).filter { it.isNotBlank() }.joinToString(" · ")
@@ -451,8 +453,14 @@ private fun PodcastDetail(
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Text(podcast.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = p.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (podcast.author.isNotBlank()) Text(podcast.author, fontSize = 15.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WebCover(podcast.artworkUrl, 88.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(podcast.title, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, color = p.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (podcast.author.isNotBlank()) Text(podcast.author, fontSize = 15.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             Spacer(Modifier.padding(top = 12.dp))
             InkButton(onClick = { a.onToggleSubscribe(podcast) }, strong = !subscribed, modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -514,6 +522,10 @@ private fun EpisodeRow(
                 .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (podcastTitle != null) {
+                WebCover(ep.imageUrl, 48.dp)
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 if (podcastTitle != null) {
                     Text(
