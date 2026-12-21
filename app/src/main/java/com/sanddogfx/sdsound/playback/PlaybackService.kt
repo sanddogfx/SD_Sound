@@ -107,12 +107,14 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    /**
+     * The user swiped the app away from recents: stop playing, remember the place, drop the notification.
+     * (Minimising or a dark screen never gets here, so background playback is unaffected.)
+     */
     override fun onTaskRemoved(rootIntent: Intent?) {
+        handler.removeCallbacks(saveTick)
         saveCurrentPosition()
-        val p = session?.player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0 || p.playbackState == Player.STATE_ENDED) {
-            stopSelf()
-        }
+        pauseAllPlayersAndStopSelf()
     }
 
     override fun onDestroy() {
