@@ -51,13 +51,11 @@ import org.robolectric.annotation.GraphicsMode
 class RippleTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun changed(node: SemanticsNodeInteraction, holdMs: Long = 150): Int {
-        compose.mainClock.autoAdvance = false
-        compose.mainClock.advanceTimeBy(100)
+    /** Pixels that differ between the idle control and the control with a finger resting on it (ripple settled). */
+    private fun changed(node: SemanticsNodeInteraction): Int {
         val before = node.captureToImage().asAndroidBitmap()
         node.performTouchInput { down(center) }
-        compose.mainClock.advanceTimeBy(holdMs)
-        val during = node.captureToImage().asAndroidBitmap()
+        val during = node.captureToImage().asAndroidBitmap() // waits until the ripple has finished moving
         var n = 0
         for (y in 0 until before.height) for (x in 0 until before.width) if (before.getPixel(x, y) != during.getPixel(x, y)) n++
         node.performTouchInput { up() }
