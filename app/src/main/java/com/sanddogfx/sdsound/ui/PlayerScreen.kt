@@ -109,16 +109,24 @@ fun PlayerScreen(
             // Page lines for long books; podcasts (web links) count only their own episode.
             val isBook = state.mediaId?.startsWith("http") == false
             val pages = BookThickness.pages(if (isBook) BookThickness.estimateTotal(state.durationMs, state.count) else state.durationMs)
-            val coverSize = (maxHeight - 150.dp - pageRoom(pages)).coerceIn(0.dp, 220.dp)
             Column(
                 Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                if (coverSize >= 72.dp) {
-                    // Moved right by half the page lines so the cover itself stays centred.
-                    InkCover(cover, state.title, coverSize, Modifier.offset(x = pageRoom(pages) / 2), pages = pages)
-                    Spacer(Modifier.height(14.dp))
+                // The text below is measured first (Column measures children without weight first),
+                // so the cover only gets what is left. A long title or a large system font can never
+                // push the text down onto the bookmarks row; the cover shrinks or hides instead.
+                BoxWithConstraints(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
+                    val room = pageRoom(pages)
+                    val coverSize = minOf(220.dp, maxHeight - room - 14.dp, maxWidth - room).coerceAtLeast(0.dp)
+                    if (coverSize >= 72.dp) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // Moved right by half the page lines so the cover itself stays centred.
+                            InkCover(cover, state.title, coverSize, Modifier.offset(x = room / 2), pages = pages)
+                            Spacer(Modifier.height(14.dp))
+                        }
+                    }
                 }
                 if (state.count > 1) {
                     Text(
