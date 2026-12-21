@@ -1,5 +1,6 @@
 package com.sanddogfx.sdsound.ui
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalTextStyle
@@ -38,6 +39,8 @@ data class InkPalette(
     val shadowOffset: Float = 3f,
     /** Direction the shadow falls, degrees clockwise from straight up (135 = down-right). */
     val shadowAngle: Int = 135,
+    /** Tint of a pressed control, 0..1; 0 = no press effect. */
+    val press: Float = 0f,
 )
 
 val LocalInk = staticCompositionLocalOf { InkPalette(Color(0xFFF2F2F2), Color(InkColors.DAY_INK), false) }
@@ -122,9 +125,11 @@ fun SdTheme(
     shadow: Int = 0,
     shadowOffset: Int = 3,
     shadowAngle: Int = 135,
+    /** Press tint in percent, 0 = off. */
+    press: Int = 0,
     content: @Composable () -> Unit,
 ) {
-    val palette = remember(night, hue, saturation, brightness, inkTint, shadow, shadowOffset, shadowAngle) {
+    val palette = remember(night, hue, saturation, brightness, inkTint, shadow, shadowOffset, shadowAngle, press) {
         InkPalette(
             paper = Color(InkColors.dim(InkColors.paper(night, hue, saturation, inkTint), brightness)),
             ink = Color(InkColors.dim(InkColors.ink(night, hue, saturation, inkTint), brightness)),
@@ -133,6 +138,7 @@ fun SdTheme(
             shadow = shadow.coerceIn(0, 100) / 100f,
             shadowOffset = shadowOffset.toFloat(),
             shadowAngle = shadowAngle,
+            press = press.coerceIn(0, 100) / 100f,
         )
     }
     CompositionLocalProvider(LocalInk provides palette) {
@@ -140,7 +146,9 @@ fun SdTheme(
             colorScheme = twoColourScheme(palette),
             typography = AppTypography,
             shapes = AppShapes,
-            content = content,
-        )
+        ) {
+            // No ripple: a pressed control just tints, like a pressed LCD segment.
+            CompositionLocalProvider(LocalIndication provides LcdPressIndication, content = content)
+        }
     }
 }

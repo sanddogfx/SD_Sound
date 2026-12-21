@@ -781,6 +781,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setLcdStrength(percent: Int) = c.settings.update { it.copy(lcdStrength = percent) }
     fun setLcdOffset(dp: Int) = c.settings.update { it.copy(lcdOffset = dp) }
     fun setLcdAngle(degrees: Int) = c.settings.update { it.copy(lcdAngle = degrees) }
+    fun setLcdPress(percent: Int) = c.settings.update { it.copy(lcdPress = percent) }
 
     // ---- Backlight ----
 
