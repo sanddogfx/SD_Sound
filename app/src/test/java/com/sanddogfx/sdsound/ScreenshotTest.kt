@@ -1,6 +1,8 @@
 package com.sanddogfx.sdsound
 
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import com.sanddogfx.sdsound.ui.LocalWebCoverPreview
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
@@ -283,6 +285,18 @@ class ScreenshotTest {
         CompositionLocalProvider(LocalWebCoverPreview provides testCover) { podcastsScreen(newState.copy(newItems = artNew), subscriptions = subs) }
     }
     @Test fun podcast_art_player_light() = shot("43_podcast_art_player", false) { playerScreen(state = podcast, cover = testCover) }
+
+    // Long title (two lines), a book of 32 × 40 min (five page lines) and a large system font:
+    // the text must stay above the bookmarks row; the cover takes only the space that is left.
+    private val longTitle = player.copy(title = "Мастер и Маргарита — Глава 3. Никогда не разговаривайте с неизвестными")
+    @Composable private fun bigFont(scale: Float, content: @Composable () -> Unit) {
+        val d = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) { content() }
+    }
+    @Test fun player_long_title_font13_light() = shot("44_player_long_title_font13", false) { bigFont(1.3f) { playerScreen(state = longTitle, cover = testCover) } }
+    @Test fun player_long_title_font15_dark() = shot("44_player_long_title_font15", true) { bigFont(1.5f) { playerScreen(state = longTitle, cover = testCover) } }
+    @Config(qualifiers = "ru-w360dp-h640dp-xxhdpi")
+    @Test fun player_long_title_small_screen_light() = shot("45_player_long_title_small", false) { bigFont(1.3f) { playerScreen(state = longTitle, cover = testCover) } }
 
     @Test fun scrub_fine_light() = shot("33_scrub_fine", false) { playerScreen(scrub = 0.42f to 4) }
     @Test fun scrub_fine_dark() = shot("33_scrub_fine", true) { playerScreen(scrub = 0.42f to 4) }

@@ -15,12 +15,12 @@ class BookThicknessTest {
 
     @Test fun linesGrowStepByStep() {
         assertEquals(1, BookThickness.pages(hour))
-        assertEquals(1, BookThickness.pages(2 * hour))
+        assertEquals(1, BookThickness.pages(4 * hour))
         assertEquals(2, BookThickness.pages(5 * hour))
-        assertEquals(3, BookThickness.pages(9 * hour))
-        assertEquals(4, BookThickness.pages(16 * hour))
-        assertEquals(5, BookThickness.pages(30 * hour))
-        assertEquals(5, BookThickness.pages(300 * hour))
+        assertEquals(2, BookThickness.pages(11 * hour))
+        assertEquals(3, BookThickness.pages(12 * hour))
+        assertEquals(3, BookThickness.pages(300 * hour))
+        assertEquals(3, BookThickness.maxPages)
     }
 
     @Test fun wholeBookFromChapter() {

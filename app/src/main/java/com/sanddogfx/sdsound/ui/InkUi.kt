@@ -222,16 +222,18 @@ fun InkCover(bitmap: ImageBitmap?, title: String, size: Dp, modifier: Modifier =
                 val s = size.toPx()
                 val step = PageStep.toPx()
                 val sw = 1.5.dp.toPx()
-                val r = corner.toPx()
-                val gap = 8.dp.toPx()
+                val c = corner.toPx()
+                // Free ends: each line stops a little before the cover's far corners, and starts a bit lower
+                // the further out it is, so it never touches the cover's outline.
+                val start = 6.dp.toPx()
                 for (i in 1..pages) {
                     val d = i * step
-                    val edge = s + d - sw / 2
+                    val r = c + d // concentric with the cover's corner
                     val path = Path().apply {
-                        moveTo(edge, r + d + gap)
-                        lineTo(edge, edge - r)
-                        arcTo(Rect(edge - 2 * r, edge - 2 * r, edge, edge), 0f, 90f, false)
-                        lineTo(r + d + gap, edge)
+                        moveTo(s + d, d + start)
+                        lineTo(s + d, s - c)
+                        arcTo(Rect(s - c - r, s - c - r, s - c + r, s - c + r), 0f, 90f, false)
+                        lineTo(d + start, s + d)
                     }
                     drawPath(path, p.ink, style = Stroke(width = sw, cap = StrokeCap.Round))
                 }
