@@ -1,10 +1,5 @@
 package com.sanddogfx.sdsound.ui
 
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.material3.LocalRippleConfiguration
-import androidx.compose.material3.RippleConfiguration
-import androidx.compose.material.ripple.RippleAlpha
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalTextStyle
@@ -43,8 +38,6 @@ data class InkPalette(
     val shadowOffset: Float = 3f,
     /** Direction the shadow falls, degrees clockwise from straight up (135 = down-right). */
     val shadowAngle: Int = 135,
-    /** Alpha of the press ripple, 0..1 (Material's own default is 0.10); 0 = no ripple. */
-    val press: Float = 0.10f,
 )
 
 val LocalInk = staticCompositionLocalOf { InkPalette(Color(0xFFF2F2F2), Color(InkColors.DAY_INK), false) }
@@ -118,7 +111,6 @@ private fun twoColourScheme(p: InkPalette): ColorScheme {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SdTheme(
     night: Boolean,
@@ -130,11 +122,9 @@ fun SdTheme(
     shadow: Int = 0,
     shadowOffset: Int = 3,
     shadowAngle: Int = 135,
-    /** Press ripple strength in percent (10 = Material's default), 0 = off. */
-    press: Int = 10,
     content: @Composable () -> Unit,
 ) {
-    val palette = remember(night, hue, saturation, brightness, inkTint, shadow, shadowOffset, shadowAngle, press) {
+    val palette = remember(night, hue, saturation, brightness, inkTint, shadow, shadowOffset, shadowAngle) {
         InkPalette(
             paper = Color(InkColors.dim(InkColors.paper(night, hue, saturation, inkTint), brightness)),
             ink = Color(InkColors.dim(InkColors.ink(night, hue, saturation, inkTint), brightness)),
@@ -143,7 +133,6 @@ fun SdTheme(
             shadow = shadow.coerceIn(0, 100) / 100f,
             shadowOffset = shadowOffset.toFloat(),
             shadowAngle = shadowAngle,
-            press = press.coerceIn(0, 100) / 100f,
         )
     }
     CompositionLocalProvider(LocalInk provides palette) {
@@ -151,13 +140,7 @@ fun SdTheme(
             colorScheme = twoColourScheme(palette),
             typography = AppTypography,
             shapes = AppShapes,
-        ) {
-            // The usual Material ripple inside the control; Settings scales its strength (0 = no ripple).
-            val a = palette.press
-            val ripple = if (a <= 0f) null else RippleConfiguration(
-                rippleAlpha = RippleAlpha(draggedAlpha = a * 1.6f, focusedAlpha = a, hoveredAlpha = a * 0.8f, pressedAlpha = a),
-            )
-            CompositionLocalProvider(LocalRippleConfiguration provides ripple, LocalIndication provides InkRippleIndication, content = content)
-        }
+            content = content,
+        )
     }
 }
