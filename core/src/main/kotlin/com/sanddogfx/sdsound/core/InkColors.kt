@@ -21,38 +21,51 @@ object InkColors {
      * stay lighter than bright ones such as yellow.
      */
     fun paper(night: Boolean, hue: Int, saturation: Int, inkTint: Int = DEFAULT_INK_TINT): Int {
-        if (night) return dark(hue, saturation, inkTint, base = 0.051f, light = tinted(hue, saturation, startLightness = 0.88f))
+        if (night) return dark(hue, saturation, inkTint, base = 0.051f, light = tinted(hue, saturation, startLightness = 0.88f), fullTintContrast = CONTRAST_FULL_TINT_NIGHT)
         return tinted(hue, saturation, startLightness = 0.95f)
     }
 
     fun ink(night: Boolean, hue: Int, saturation: Int, inkTint: Int = DEFAULT_INK_TINT): Int {
-        if (!night) return dark(hue, saturation, inkTint, base = 0.067f, light = tinted(hue, saturation, startLightness = 0.95f))
+        if (!night) return dark(hue, saturation, inkTint, base = 0.067f, light = tinted(hue, saturation, startLightness = 0.95f), fullTintContrast = CONTRAST_FULL_TINT_DAY)
         return tinted(hue, saturation, startLightness = 0.88f)
     }
 
     /** How strongly the dark colour takes the hue, 0..100 (0 = neutral black). */
     const val DEFAULT_INK_TINT = 50
 
-    /** Contrast the dark colour keeps against the light one: strict when barely tinted, looser at full tint. */
+    /** Contrast the dark colour keeps against the light one when it is barely tinted. */
     private const val CONTRAST_UNTINTED = 7f
-    private const val CONTRAST_FULL_TINT = 4.5f
+
+    /**
+     * Contrast at full tint. By day the ink may then be a clearly coloured, fairly light tone (3:1 is
+     * the WCAG bar for large text; small text reads weaker, which is the price of a strong effect).
+     * At night the dark colour is the whole screen background, so the floor is milder: a darker
+     * background is easier on the eyes and on an OLED battery.
+     */
+    private const val CONTRAST_FULL_TINT_DAY = 3f
+    private const val CONTRAST_FULL_TINT_NIGHT = 4f
+
+    /** Up to this tint level the contrast floor falls gently; above it, it falls faster towards the full-tint value. */
+    private const val TINT_KNEE = 0.5f
 
     /**
      * The dark colour (ink by day, background at night) in the backlight's hue, like the crystals of
      * an old handheld LCD: with orange paper the text is a dark brown-orange, not black. The crystals are
      * black lit by the same backlight, so the tint follows the paper: grey paper gives neutral ink,
      * the more colourful the paper, the more colourful the ink. [inkTint] sets how much the backlight
-     * shows through: 0 is neutral black; 100 is a clearly coloured dark tone, as light as the contrast
-     * allows (never below [CONTRAST_FULL_TINT] against [light], which still reads well).
+     * shows through: 0 is neutral black; 100 is a clearly coloured tone, as light as the contrast
+     * allows (never below [fullTintContrast] against [light]).
      */
-    private fun dark(hue: Int, saturation: Int, inkTint: Int, base: Float, light: Int): Int {
+    private fun dark(hue: Int, saturation: Int, inkTint: Int, base: Float, light: Int, fullTintContrast: Float): Int {
         val t = inkTint.coerceIn(0, 100) / 100f * sqrt(saturation.coerceIn(0, 100) / 100f)
         if (t == 0f) return hsl(0f, 0f, base)
         val h = hue.toFloat()
-        val minContrast = CONTRAST_UNTINTED - (CONTRAST_UNTINTED - CONTRAST_FULL_TINT) * t
+        // Gentle slope up to the knee (so the lower half of the slider keeps its look), then faster to the full-tint floor.
+        val beyond = ((t - TINT_KNEE) / (1f - TINT_KNEE)).coerceAtLeast(0f)
+        val minContrast = CONTRAST_UNTINTED - 2.5f * t - (CONTRAST_UNTINTED - 2.5f - fullTintContrast) * beyond * beyond
         // Lightest allowed lightness for this hue and tint; contrast only drops as lightness grows.
         var lo = base
-        var hi = 0.45f
+        var hi = 0.5f
         if (contrast(light, hsl(h, t, hi)) < minContrast) {
             repeat(20) {
                 val mid = (lo + hi) / 2f

@@ -362,6 +362,13 @@ class ScreenshotTest {
     @Test fun ink_tint_orange_100() = shot("35_ink_orange_100", false, 30, 100, shadow = 15, inkTint = 100) { playerScreen() }
     @Test fun ink_tint_100() = shot("33_ink_tint_100", false, 64, 100, shadow = 25, inkTint = 100) { playerScreen() }
     @Test fun ink_tint_100_night() = shot("33_ink_tint_100", true, 30, 100, shadow = 25, inkTint = 100) { playerScreen() }
+    // Other paper colours at full tint, day and night, with the LCD shadow.
+    @Test fun ink_blue_100() = shot("37_ink_blue_100", false, 220, 100, shadow = 15, inkTint = 100) { playerScreen() }
+    @Test fun ink_green_100() = shot("37_ink_green_100", false, 120, 100, shadow = 15, inkTint = 100) { playerScreen() }
+    @Test fun ink_pink_100() = shot("37_ink_pink_100", false, 330, 100, shadow = 15, inkTint = 100) { playerScreen() }
+    @Test fun ink_orange_100_night() = shot("37_ink_orange_100", true, 30, 100, shadow = 15, inkTint = 100) { playerScreen() }
+    @Test fun ink_blue_100_night() = shot("37_ink_blue_100", true, 220, 100, shadow = 15, inkTint = 100) { playerScreen() }
+    @Test fun ink_orange_50_night() = shot("37_ink_orange_050", true, 30, 100, shadow = 15, inkTint = 50) { playerScreen() }
     @Test fun ink_tint_panel() = shot("34_ink_tint_panel", false, 64, 100, inkTint = 100) {
         BacklightPanel(night = false, settings = Settings(hue = 64, saturation = 100, inkTint = 100), actions = BacklightActions(), onDone = {})
     }
