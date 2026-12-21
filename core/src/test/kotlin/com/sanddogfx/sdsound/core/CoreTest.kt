@@ -190,11 +190,24 @@ class CoreTest {
         }
         for (hue in 0..360 step 10) for (sat in 0..100 step 20) for (tint in 0..100 step 25) {
             val day = contrast(InkColors.paper(false, hue, sat, tint), InkColors.ink(false, hue, sat, tint))
-            assertTrue(day >= 4.45f, "day hue $hue sat $sat tint $tint: $day")
+            assertTrue(day >= 2.95f, "day hue $hue sat $sat tint $tint: $day")
             val night = contrast(InkColors.paper(true, hue, sat, tint), InkColors.ink(true, hue, sat, tint))
-            assertTrue(night >= 4.45f, "night hue $hue sat $sat tint $tint: $night")
+            assertTrue(night >= 3.95f, "night hue $hue sat $sat tint $tint: $night")
         }
         // Yellow can be a pure colour: no grey mixed in.
         assertEquals(InkColors.hsl(60f, 1f, 0.5f), InkColors.paper(night = false, hue = 60, saturation = 100))
+    }
+
+    @Test fun fullInkTintIsClearlyColouredButMiddleIsKept() {
+        fun red(c: Int) = (c shr 16) and 0xFF
+        // Orange paper by day: at 50 % the ink is still a dark brown, as before; at 100 % it is clearly orange-brown.
+        val half = InkColors.ink(night = false, hue = 30, saturation = 100, inkTint = 50)
+        val full = InkColors.ink(night = false, hue = 30, saturation = 100, inkTint = 100)
+        assertTrue(red(half) < 0x40, "50 %: ${half.toUInt().toString(16)}")
+        assertTrue(red(full) >= 0x80, "100 %: ${full.toUInt().toString(16)}")
+        // Night: the coloured background is darker than the day ink at full tint (easier on eyes and battery).
+        val night = InkColors.paper(night = true, hue = 30, saturation = 100, inkTint = 100)
+        assertTrue(red(night) < red(full))
+        assertTrue(red(night) >= 0x60, "night 100 %: ${night.toUInt().toString(16)}")
     }
 }
