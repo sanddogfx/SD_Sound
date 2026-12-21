@@ -156,8 +156,6 @@
     <string name="lcd_offset">Desplazamiento de la sombra</string>
     <string name="lcd_offset_value">%1$d dp</string>
     <string name="lcd_angle">Ángulo de la sombra</string>
-    <string name="lcd_press">Efecto al pulsar</string>
-    <string name="lcd_press_off">no</string>
     <string name="scrub_fine">fino ×%d</string>
     <string name="scrub_hint">↓ más fino</string>
     <string name="scrub_position">Posición en el archivo. Al arrastrar, desliza hacia abajo para pasos más finos</string>

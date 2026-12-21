@@ -156,8 +156,6 @@
     <string name="lcd_offset">Šešėlio poslinkis</string>
     <string name="lcd_offset_value">%1$d dp</string>
     <string name="lcd_angle">Šešėlio kampas</string>
-    <string name="lcd_press">Paspaudimo efektas</string>
-    <string name="lcd_press_off">išj.</string>
     <string name="scrub_fine">tiksliai ×%d</string>
     <string name="scrub_hint">↓ tiksliau</string>
     <string name="scrub_position">Vieta faile. Vilkdami braukite žemyn, kad žingsniai būtų smulkesni</string>
