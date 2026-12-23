@@ -89,6 +89,8 @@ data class LibraryUiState(
     val path: List<PathEntry> = emptyList(),
     val entries: List<DocEntry> = emptyList(),
     val loading: Boolean = false,
+    /** The open folder could not be read (removed, or the access was lost). */
+    val error: Boolean = false,
     val lastSession: LastSession? = null,
 )
 
@@ -532,11 +534,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun navigate(path: List<PathEntry>) {
-        _library.update { it.copy(path = path, entries = emptyList(), loading = path.isNotEmpty()) }
+        _library.update { it.copy(path = path, entries = emptyList(), loading = path.isNotEmpty(), error = false) }
         val target = path.lastOrNull() ?: return
         viewModelScope.launch {
             val entries = browser.list(Uri.parse(target.treeUri), target.documentId)
-            if (_library.value.path == path) _library.update { it.copy(entries = entries, loading = false) }
+            if (_library.value.path == path) _library.update { it.copy(entries = entries.orEmpty(), loading = false, error = entries == null) }
         }
     }
 
