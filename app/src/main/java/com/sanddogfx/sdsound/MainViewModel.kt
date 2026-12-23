@@ -159,6 +159,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val history = c.history.entries
 
     private var controller: MediaController? = null
+
+    /** Actions asked for before the player connected (cold start from "Open with"); they run once it is ready. */
+    private val waitingForController = mutableListOf<() -> Unit>()
     private val controllerFuture: ListenableFuture<MediaController>
 
     private val _player = MutableStateFlow(PlayerUiState(speed = settings.value.speed))
@@ -230,6 +233,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             refreshQueue()
             refresh()
             applySleepExtras(ctrl.sessionExtras)
+            waitingForController.toList().also { waitingForController.clear() }.forEach { it() }
         }, ContextCompat.getMainExecutor(app))
 
         viewModelScope.launch { c.library.folders.collect { f -> _library.update { it.copy(folders = f) } } }
@@ -319,7 +323,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun playQueue(items: List<QueueItem>, index: Int, positionMs: Long? = null) {
-        val ctrl = controller ?: return
+        val ctrl = controller ?: run {
+            waitingForController += { playQueue(items, index, positionMs) }
+            return
+        }
         if (items.isEmpty()) return
         val i = index.coerceIn(0, items.lastIndex)
         rememberCurrentPosition(ctrl)
