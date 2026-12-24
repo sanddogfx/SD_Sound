@@ -299,7 +299,7 @@ private fun LibraryRow(
         ) {
             icon()
             Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     title,
                     fontSize = 16.sp,
