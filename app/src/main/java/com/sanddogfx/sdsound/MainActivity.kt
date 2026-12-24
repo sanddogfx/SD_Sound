@@ -102,8 +102,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleIntent(intent: Intent?) {
         val uri: Uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
-        // The controller may still be connecting; retry briefly.
-        window.decorView.postDelayed({ vm.openFile(uri) }, 600)
+        // If the player is still connecting, the view model keeps the request and starts it when ready.
+        vm.openFile(uri)
         openPlayerRequest = true
     }
 
