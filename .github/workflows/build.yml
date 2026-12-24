@@ -29,6 +29,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads its Android jars from Maven Central while the tests run; a hiccup there failed whole runs.
+      # Keeping them in the cache means the download happens once, not on every run.
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts', 'app/src/test/java/**/ScreenshotTest.kt') }}
+          restore-keys: robolectric-
+
       - name: Unit tests and screenshots
         run: ./gradlew :core:test :app:recordRoborazziDebug -PbuildNumber=$BUILD_NUMBER --stacktrace
 
