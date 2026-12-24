@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PlayCircle
@@ -116,6 +117,9 @@ fun LibraryScreen(
             inFolder && state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = p.ink, trackColor = p.paper)
             }
+            inFolder && state.error -> EmptyState(
+                Icons.Outlined.FolderOff, stringResource(R.string.folder_unavailable), stringResource(R.string.folder_unavailable_hint),
+            )
             inFolder && state.entries.isEmpty() -> EmptyState(
                 Icons.Outlined.Folder, stringResource(R.string.folder_empty), "",
             )

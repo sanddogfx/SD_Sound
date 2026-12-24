@@ -32,8 +32,11 @@ class DocumentBrowser(private val context: Context) {
         }
     }.getOrNull()
 
-    /** Lists sub-folders and audio files of a folder, folders first, natural order. */
-    suspend fun list(treeUri: Uri, documentId: String): List<DocEntry> = withContext(Dispatchers.IO) {
+    /**
+     * Lists sub-folders and audio files of a folder, folders first, natural order.
+     * Returns null when the folder cannot be read (removed, or the access was lost), so the screen can say so.
+     */
+    suspend fun list(treeUri: Uri, documentId: String): List<DocEntry>? = withContext(Dispatchers.IO) {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId)
         val projection = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -41,7 +44,7 @@ class DocumentBrowser(private val context: Context) {
             DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
         val result = ArrayList<DocEntry>()
-        runCatching {
+        val readable = runCatching {
             context.contentResolver.query(childrenUri, projection, null, null, null)?.use { c ->
                 while (c.moveToNext()) {
                     val id = c.getString(0) ?: continue
@@ -53,8 +56,10 @@ class DocumentBrowser(private val context: Context) {
                     val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
                     result += DocEntry(name, uri.toString(), id, isFolder)
                 }
+                true
             }
-        }
+        }.getOrNull() == true
+        if (!readable) return@withContext null
         result.sortedWith(compareBy<DocEntry> { !it.isFolder }.thenComparator { a, b -> NaturalOrder.compare(a.name, b.name) })
     }
 }

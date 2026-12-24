@@ -92,6 +92,11 @@ class ScreenshotTest {
         },
     )
 
+    private val folderError = LibraryUiState(
+        path = listOf(PathEntry("t1", "root", "Аудиокниги")),
+        error = true,
+    )
+
     private val top = listOf(
         Podcast(1, null, "Радио-Т", "Umputun", "Технологии"),
         Podcast(2, null, "Страшные истории на ночь с продолжением и очень длинным названием", "Студия", "Художественная проза"),
@@ -154,6 +159,9 @@ class ScreenshotTest {
     @Test fun bookmarks_light() = shot("4_bookmarks", false) { bookmarksScreen() }
     @Test fun settings_dark() = shot("5_settings", true) { settingsScreen() }
     @Test fun settings_light() = shot("5_settings", false) { settingsScreen() }
+    @Test fun folder_unavailable_light() = shot("46_folder_unavailable", false) { libraryScreen(folderError) }
+    @Config(qualifiers = "de-w320dp-h640dp-xhdpi")
+    @Test fun folder_unavailable_de_narrow_dark() = shot("46_folder_unavailable_de_narrow", true) { libraryScreen(folderError) }
     @Test fun empty_library_dark() = shot("6_empty", true) { libraryScreen(LibraryUiState()) }
 
     @Config(qualifiers = "pl-w411dp-h891dp-xxhdpi")

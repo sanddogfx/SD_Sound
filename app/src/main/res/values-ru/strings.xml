@@ -10,6 +10,8 @@
     <string name="open_file">Открыть файл</string>
     <string name="remove_folder">Убрать из библиотеки</string>
     <string name="folder_empty">Здесь нет аудиофайлов</string>
+    <string name="folder_unavailable">Папка недоступна</string>
+    <string name="folder_unavailable_hint">Папку удалили, или Vodhuk потерял к ней доступ. Вернись назад, убери её из списка и добавь заново.</string>
     <string name="continue_listening">Продолжить</string>
     <string name="loading">Загрузка…</string>
     <string name="back">Назад</string>

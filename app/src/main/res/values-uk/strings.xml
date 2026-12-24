@@ -10,6 +10,8 @@
     <string name="open_file">Відкрити файл</string>
     <string name="remove_folder">Прибрати з бібліотеки</string>
     <string name="folder_empty">Тут немає аудіофайлів</string>
+    <string name="folder_unavailable">Тека недоступна</string>
+    <string name="folder_unavailable_hint">Теку видалили, або Vodhuk втратив до неї доступ. Поверніться назад, приберіть її зі списку й додайте знову.</string>
     <string name="continue_listening">Продовжити</string>
     <string name="loading">Завантаження…</string>
     <string name="back">Назад</string>

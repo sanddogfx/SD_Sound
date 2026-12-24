@@ -10,6 +10,8 @@
     <string name="open_file">Abrir archivo</string>
     <string name="remove_folder">Quitar de la biblioteca</string>
     <string name="folder_empty">Aquí no hay archivos de audio</string>
+    <string name="folder_unavailable">Carpeta no disponible</string>
+    <string name="folder_unavailable_hint">La carpeta se eliminó o Vodhuk perdió el acceso. Vuelve atrás, quítala de la lista y añádela de nuevo.</string>
     <string name="continue_listening">Seguir escuchando</string>
     <string name="loading">Cargando…</string>
     <string name="back">Atrás</string>

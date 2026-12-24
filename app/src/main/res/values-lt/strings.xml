@@ -10,6 +10,8 @@
     <string name="open_file">Atidaryti failą</string>
     <string name="remove_folder">Pašalinti iš bibliotekos</string>
     <string name="folder_empty">Čia nėra garso failų</string>
+    <string name="folder_unavailable">Aplankas nepasiekiamas</string>
+    <string name="folder_unavailable_hint">Aplankas pašalintas arba Vodhuk neteko prieigos. Grįžk atgal, pašalink jį iš sąrašo ir pridėk iš naujo.</string>
     <string name="continue_listening">Tęsti klausymą</string>
     <string name="loading">Įkeliama…</string>
     <string name="back">Atgal</string>

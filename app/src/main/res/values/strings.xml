@@ -19,6 +19,8 @@
     <string name="open_file">Open file</string>
     <string name="remove_folder">Remove from library</string>
     <string name="folder_empty">No audio files here</string>
+    <string name="folder_unavailable">Folder not available</string>
+    <string name="folder_unavailable_hint">This folder was removed or Vodhuk lost access to it. Go back, remove it from the list and add it again.</string>
     <string name="continue_listening">Continue listening</string>
     <string name="loading">Loading…</string>
     <string name="back">Back</string>
