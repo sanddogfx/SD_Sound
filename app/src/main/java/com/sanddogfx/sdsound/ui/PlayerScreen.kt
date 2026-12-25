@@ -11,6 +11,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -103,9 +107,11 @@ fun PlayerScreen(
     val duration = state.durationMs.coerceAtLeast(1)
     val shownPos = dragFraction?.let { (it * duration).toLong() } ?: state.positionMs
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    // The pieces of the screen. Portrait stacks them in one column; a phone on its side puts the
+    // cover and title on the left and the controls on the right, so nothing falls off the bottom.
+    val info: @Composable (Modifier) -> Unit = { mod ->
         // Cover, titles and the big clock; the bookmark list opens over them.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(mod.fillMaxWidth()) {
             // Page lines for long books; podcasts (web links) count only their own episode.
             val isBook = state.mediaId?.startsWith("http") == false
             val pages = BookThickness.pages(if (isBook) BookThickness.estimateTotal(state.durationMs, state.count) else state.durationMs)
@@ -166,10 +172,9 @@ fun PlayerScreen(
                 )
             }
         }
-
-        BookmarksToggle(bookmarks.size, showList) { showList = !showList }
-        Spacer(Modifier.height(18.dp))
-
+    }
+    val bookmarksToggle: @Composable () -> Unit = { BookmarksToggle(bookmarks.size, showList) { showList = !showList } }
+    val scrubber: @Composable () -> Unit = {
         InkScrubber(
             value = dragFraction ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f),
             onValueChange = { dragFraction = it },
@@ -197,9 +202,10 @@ fun PlayerScreen(
             Text(TimeFormat.format(0), fontSize = 14.sp, color = p.ink, style = tabular, modifier = Modifier.weight(1f))
             Text("−" + TimeFormat.format((state.durationMs - shownPos).coerceAtLeast(0)), fontSize = 14.sp, color = p.ink, style = tabular)
         }
-
+    }
+    val seekRow: @Composable (Modifier) -> Unit = { mod ->
         Row(
-            Modifier.fillMaxWidth().padding(top = 6.dp),
+            mod.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -220,10 +226,9 @@ fun PlayerScreen(
             SeekButton("+10", stringResource(R.string.forward_10), SeekSteps.SHORT_MS, onSeekBy)
             SeekButton("+30", stringResource(R.string.forward_30), SeekSteps.LONG_MS, onSeekBy)
         }
-
-        // Speed and sleep timer.
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InkButton(onClick = onSpeedClick, modifier = Modifier.weight(1f)) {
+    }
+    val speedButton: @Composable (Modifier) -> Unit = { m ->
+            InkButton(onClick = onSpeedClick, modifier = m) {
                 // Icon instead of the word, like the sleep button: "1.25×" never wraps on narrow screens.
                 Icon(Icons.Outlined.Speed, stringResource(R.string.speed), tint = p.ink, modifier = Modifier.size(20.dp))
                 Text(
@@ -236,13 +241,15 @@ fun PlayerScreen(
                     softWrap = false,
                 )
             }
+    }
+    val sleepButton: @Composable (Modifier) -> Unit = { m ->
             val sleepLabel = when {
                 state.sleepEndsAt != null -> TimeFormat.format((state.sleepEndsAt - now).coerceAtLeast(0))
                 state.sleepEndOfTrack -> stringResource(R.string.sleep_end_of_track)
                 else -> stringResource(R.string.sleep_short)
             }
             val sleepActive = state.sleepEndsAt != null || state.sleepEndOfTrack
-            InkButton(onClick = onSleepClick, modifier = Modifier.weight(1f)) {
+            InkButton(onClick = onSleepClick, modifier = m) {
                 Icon(Icons.Outlined.Bedtime, stringResource(R.string.sleep_timer), tint = p.ink, modifier = Modifier.size(20.dp))
                 Text(
                     sleepLabel,
@@ -254,16 +261,12 @@ fun PlayerScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        // Previous file, add bookmark, queue, next file: four equal icon-only buttons,
-        // so no label can wrap on narrow screens or in long languages.
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val cell = Modifier.weight(1f).height(52.dp)
-            val icon = Modifier.size(26.dp)
-            val pad = PaddingValues(0.dp)
+    }
+    // Previous file, add bookmark, queue, next file: four equal icon-only buttons,
+    // so no label can wrap on narrow screens or in long languages.
+    val iconButtons: @Composable RowScope.(Modifier) -> Unit = { cell ->
+        val icon = Modifier.size(26.dp)
+        val pad = PaddingValues(0.dp)
             InkButton(onClick = onPrevious, modifier = cell, contentPadding = pad) {
                 Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previous), tint = p.ink, modifier = icon)
             }
@@ -275,6 +278,46 @@ fun PlayerScreen(
             }
             InkButton(onClick = onNext, modifier = cell, contentPadding = pad) {
                 Icon(Icons.Filled.SkipNext, stringResource(R.string.next), tint = p.ink, modifier = icon)
+            }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    info(Modifier.weight(1f))
+                    bookmarksToggle()
+                    Spacer(Modifier.height(8.dp))
+                }
+                Column(
+                    Modifier.weight(1.1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    scrubber()
+                    seekRow(Modifier.padding(top = 2.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        speedButton(Modifier.weight(1f))
+                        sleepButton(Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        iconButtons(Modifier.weight(1f).height(52.dp))
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                info(Modifier.weight(1f))
+                bookmarksToggle()
+                Spacer(Modifier.height(18.dp))
+                scrubber()
+                seekRow(Modifier.padding(top = 6.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    speedButton(Modifier.weight(1f))
+                    sleepButton(Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    iconButtons(Modifier.weight(1f).height(52.dp))
+                }
             }
         }
     }
