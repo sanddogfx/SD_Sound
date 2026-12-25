@@ -295,9 +295,11 @@ fun PlayerScreen(
                 ) {
                     scrubber()
                     seekRow(Modifier.padding(top = 2.dp))
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        speedButton(Modifier.weight(1.5f).height(52.dp))
-                        sleepButton(Modifier.weight(1.5f).height(52.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        speedButton(Modifier.weight(1f))
+                        sleepButton(Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         iconButtons(Modifier.weight(1f).height(52.dp))
                     }
                 }
