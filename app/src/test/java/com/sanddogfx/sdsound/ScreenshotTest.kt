@@ -307,13 +307,13 @@ class ScreenshotTest {
     @Test fun player_long_title_small_screen_light() = shot("45_player_long_title_small", false) { bigFont(1.3f) { playerScreen(state = longTitle, cover = testCover) } }
 
     // Landscape phone: the player is a fixed column, so check that its controls still fit (and stay reachable).
-    @Config(qualifiers = "ru-w891dp-h411dp-xxhdpi-land")
+    @Config(qualifiers = "ru-w891dp-h411dp-land-xxhdpi")
     @Test fun player_landscape_light() = shot("47_player_landscape", false) { playerScreen(cover = testCover) }
-    @Config(qualifiers = "ru-w891dp-h411dp-xxhdpi-land")
+    @Config(qualifiers = "ru-w891dp-h411dp-land-xxhdpi")
     @Test fun player_landscape_dark() = shot("47_player_landscape", true) { playerScreen(cover = testCover) }
-    @Config(qualifiers = "ru-w740dp-h360dp-xxhdpi-land")
+    @Config(qualifiers = "ru-w740dp-h360dp-land-xxhdpi")
     @Test fun player_landscape_small_font13_light() = shot("48_player_landscape_small_font13", false) { bigFont(1.3f) { playerScreen(state = longTitle, cover = testCover) } }
-    @Config(qualifiers = "ru-w891dp-h411dp-xxhdpi-land")
+    @Config(qualifiers = "ru-w891dp-h411dp-land-xxhdpi")
     @Test fun library_landscape_light() = shot("49_library_landscape", false) { libraryScreen(library) }
 
     @Test fun scrub_fine_light() = shot("33_scrub_fine", false) { playerScreen(scrub = 0.42f to 4) }
